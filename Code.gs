@@ -12,6 +12,7 @@ const HUBEX_TASK_TYPE_ID = 1;  // 1 = Внеплановая (ID типа зая
 const HUBEX_COMPANY_ID = 0;    // 0 = не указывать компанию-заказчика
 const HUBEX_ASSET_TYPE_ID = 0;   // ID типа оборудования для машин (см. hubexShowRefs)
 const HUBEX_ASSET_CLASS_ID = 0;  // ID класса оборудования для машин (см. hubexShowRefs)
+const HUBEX_PARENT_ASSET_ID = 0; // ID объекта «Автопарк» (с адресом), внутри которого создаются машины
 const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
 const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
 const SERVICE_INTERVAL_KM = 10000; // ТО каждые N км
@@ -175,7 +176,8 @@ function hubexAssetId_(plate) {
     throw new Error('Не заданы HUBEX_COMPANY_ID / HUBEX_ASSET_TYPE_ID / HUBEX_ASSET_CLASS_ID (запустите hubexShowRefs)');
   }
   return hubex_('post', '/ES/Assets', { Name: plate, CompanyID: HUBEX_COMPANY_ID, AssetTypeID: HUBEX_ASSET_TYPE_ID,
-    AssetClassID: HUBEX_ASSET_CLASS_ID, IsMobileAsset: true, IsInheritParentDistricts: false, IsAutoPublish: true }).id;
+    AssetClassID: HUBEX_ASSET_CLASS_ID, IsMobileAsset: true, IsInheritParentDistricts: false, IsAutoPublish: true,
+    ParentID: HUBEX_PARENT_ASSET_ID || undefined }).id;
 }
 
 // Пишет пробег и «следующее ТО» в поля объекта; при подходе ТО создаёт заявку и шлёт письмо.
