@@ -215,6 +215,7 @@ function updateMileage_(plate, odo, assetID) {
 
 // У объекта должен быть участок, иначе заявка не создаётся («участки типа заявки не соответствуют участкам объекта»).
 function hubexEnsureDistrict_(assetID) {
+  try { hubex_('put', '/ES/Assets', { assets: [assetID], isPublished: true }); } catch (e) {}   // машина должна быть опубликована
   const cur = hubex_('get', '/ES/Assets/' + assetID + '/districts');
   if (Array.isArray(cur) ? cur.length : Object.keys(cur || {}).length) return;
   const ds = hubex_('get', '/ES/Districts');
