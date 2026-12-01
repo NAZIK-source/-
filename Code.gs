@@ -10,6 +10,8 @@ const HUBEX_ENABLED = true;
 const HUBEX_API = 'https://api.hubex.ru/fsm';
 const HUBEX_TASK_TYPE_ID = 1;  // 1 = Внеплановая (ID типа заявки, см. hubexShowIds)
 const HUBEX_COMPANY_ID = 0;    // 0 = не указывать компанию-заказчика
+const HUBEX_ASSET_TYPE_ID = 0;   // ID типа оборудования для машин (см. hubexShowRefs)
+const HUBEX_ASSET_CLASS_ID = 0;  // ID класса оборудования для машин (см. hubexShowRefs)
 const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
 const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
 const SERVICE_INTERVAL_KM = 10000; // ТО каждые N км
@@ -150,8 +152,7 @@ function sendToHubex_(d, names, problems, folderUrl) {
       if (!f[1]) return;
       const m = String(f[1]).match(/^data:(.*?);base64,(.*)$/);
       if (!m) return;
-      hubex_('post', '/WORK/TaskAttachments/upload/fromBody',
-        { taskID: task.id, fileName: f[0], contentType: m[1], file: m[2] });
+      hubexUpload_(task.id, f[0], m[1], m[2]);
     });
   });
   step('чек-лист', () => fillChecklist_(task.id, d, names));
@@ -170,9 +171,11 @@ function hubexAssetId_(plate) {
     const a = found[ids[i]];
     if (a && String(a.name).trim().toUpperCase() === plate) return Number(a.id || ids[i]);
   }
-  const body = { name: plate };
-  if (HUBEX_COMPANY_ID) body.companyID = HUBEX_COMPANY_ID;
-  return hubex_('post', '/ES/Assets', body).id;
+  if (!HUBEX_COMPANY_ID || !HUBEX_ASSET_TYPE_ID || !HUBEX_ASSET_CLASS_ID) {
+    throw new Error('Не заданы HUBEX_COMPANY_ID / HUBEX_ASSET_TYPE_ID / HUBEX_ASSET_CLASS_ID (запустите hubexShowRefs)');
+  }
+  return hubex_('post', '/ES/Assets', { Name: plate, CompanyID: HUBEX_COMPANY_ID, AssetTypeID: HUBEX_ASSET_TYPE_ID,
+    AssetClassID: HUBEX_ASSET_CLASS_ID, IsMobileAsset: true, IsInheritParentDistricts: false, IsAutoPublish: true }).id;
 }
 
 // Пишет пробег и «следующее ТО» в поля объекта; при подходе ТО создаёт заявку и шлёт письмо.
@@ -237,6 +240,25 @@ function hubexCreateChecklist() {
 function hubexShowIds() {
   Logger.log('TaskTypes: ' + JSON.stringify(hubex_('get', '/WORK/TaskTypes')).slice(0, 2000));
   Logger.log('Companies: ' + JSON.stringify(hubex_('get', '/ES/Companies')).slice(0, 2000));
+}
+
+// Загрузка файла в заявку (multipart/form-data, как в документации HubEx).
+function hubexUpload_(taskID, fileName, contentType, b64) {
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), contentType, fileName);
+  const r = UrlFetchApp.fetch(HUBEX_API + '/WORK/TaskAttachments/upload/fromForm', {
+    method: 'post', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + hubexToken_(), 'X-Application-ID': '5' },
+    payload: { taskID: String(taskID), file: blob, isPublic: 'false', isIgnorePossibleDuplication: 'true' }
+  });
+  if (r.getResponseCode() >= 300) throw new Error('HubEx upload ' + fileName + ' ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
+}
+
+// Запустить вручную: покажет ID компаний, типов и классов оборудования (в журнале).
+function hubexShowRefs() {
+  const lst = (title, m) => Logger.log(title + ': ' + Object.keys(m || {}).map(k => k + '=' + (m[k].name || m[k].nameRu || JSON.stringify(m[k]).slice(0, 40)) + (m[k].deleted ? ' (удалена)' : '')).join(' | '));
+  lst('Companies', hubex_('get', '/ES/Companies'));
+  lst('AssetTypes', hubex_('get', '/ES/AssetTypes'));
+  lst('AssetClasses', hubex_('get', '/ES/AssetClasses'));
 }
 
 // Запустить ОДИН раз: создаёт в HubEx поля объекта «Пробег, км» и «Следующее ТО, км».
