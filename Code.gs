@@ -145,7 +145,15 @@ function sendToHubex_(d, names, problems, folderUrl) {
   };
   if (HUBEX_COMPANY_ID) body.companyID = HUBEX_COMPANY_ID;
   if (assetID) body.assetID = assetID;
-  const task = hubex_('post', '/WORK/Tasks', body);   // без заявки дальше нельзя — ошибка уйдёт письмом
+  let task;
+  try {
+    task = hubex_('post', '/WORK/Tasks', body);
+  } catch (e) {
+    if (!body.assetID) throw e;
+    errs.push('привязка к машине: ' + String(e.message || e));
+    delete body.assetID;   // осмотр не теряем: создаём заявку без привязки к машине
+    task = hubex_('post', '/WORK/Tasks', body);
+  }
 
   step('фото и подпись', () => {
     [['1_front.jpg', d.photos.front], ['2_back.jpg', d.photos.back],
@@ -170,14 +178,16 @@ function hubexAssetId_(plate) {
   const ids = Object.keys(found);
   for (let i = 0; i < ids.length; i++) {
     const a = found[ids[i]];
-    if (a && String(a.name).trim().toUpperCase() === plate) return Number(a.id || ids[i]);
+    if (a && String(a.name).trim().toUpperCase() === plate) { const id = Number(a.id || ids[i]); hubexEnsureDistrict_(id); return id; }
   }
   if (!HUBEX_COMPANY_ID || !HUBEX_ASSET_TYPE_ID || !HUBEX_ASSET_CLASS_ID) {
     throw new Error('Не заданы HUBEX_COMPANY_ID / HUBEX_ASSET_TYPE_ID / HUBEX_ASSET_CLASS_ID (запустите hubexShowRefs)');
   }
-  return hubex_('post', '/ES/Assets', { Name: plate, CompanyID: HUBEX_COMPANY_ID, AssetTypeID: HUBEX_ASSET_TYPE_ID,
+  const created = hubex_('post', '/ES/Assets', { Name: plate, CompanyID: HUBEX_COMPANY_ID, AssetTypeID: HUBEX_ASSET_TYPE_ID,
     AssetClassID: HUBEX_ASSET_CLASS_ID, IsMobileAsset: true, IsInheritParentDistricts: false, IsAutoPublish: true,
-    ParentID: HUBEX_PARENT_ASSET_ID || undefined }).id;
+    ParentID: HUBEX_PARENT_ASSET_ID || undefined });
+  hubexEnsureDistrict_(created.id);
+  return created.id;
 }
 
 // Пишет пробег и «следующее ТО» в поля объекта; при подходе ТО создаёт заявку и шлёт письмо.
@@ -201,6 +211,17 @@ function updateMileage_(plate, odo, assetID) {
     st.alerted = next;
   }
   p.setProperty(key, JSON.stringify(st));
+}
+
+// У объекта должен быть участок, иначе заявка не создаётся («участки типа заявки не соответствуют участкам объекта»).
+function hubexEnsureDistrict_(assetID) {
+  const cur = hubex_('get', '/ES/Assets/' + assetID + '/districts');
+  if (Array.isArray(cur) ? cur.length : Object.keys(cur || {}).length) return;
+  const ds = hubex_('get', '/ES/Districts');
+  const list = Array.isArray(ds) ? ds : Object.keys(ds || {}).map(k => Object.assign({ id: Number(k) }, ds[k]));
+  const pick = list.find(x => /основн/i.test(x.name || '')) || list.find(x => x.isDefault) || list[0];
+  if (!pick) throw new Error('В HubEx нет участков');
+  hubex_('post', '/ES/AssetDistricts', [{ assetID: assetID, data: [{ id: pick.id }] }]);
 }
 
 // Переводит осмотр в стадию «Выполнена», чтобы он не висел среди активных заявок.
