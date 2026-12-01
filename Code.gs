@@ -10,6 +10,10 @@ const HUBEX_ENABLED = true;
 const HUBEX_API = 'https://api.hubex.ru/fsm';
 const HUBEX_TASK_TYPE_ID = 0;  // ВПИШИТЕ: ID типа заявки (запустите hubexShowIds и посмотрите журнал)
 const HUBEX_COMPANY_ID = 0;    // 0 = не указывать компанию-заказчика
+const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
+const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
+const SERVICE_INTERVAL_KM = 10000; // ТО каждые N км
+const SERVICE_WARN_KM = 500;       // предупреждать за N км до ТО
 // Сервисный токен НЕ вписывать сюда: Настройки проекта → Свойства скрипта → HUBEX_SERVICE_TOKEN
 
 const CHECK = [
@@ -118,6 +122,13 @@ function hubex_(method, path, body) {
 function esc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
 function sendToHubex_(d, names, problems, folderUrl) {
+  const errs = [];
+  const step = (title, fn) => { try { return fn(); } catch (e) { errs.push(title + ': ' + String(e.message || e)); return null; } };
+
+  const plate = String(d.plate).trim().toUpperCase();
+  const odo = Number(d.odo);
+  const assetID = step('объект (машина)', () => hubexAssetId_(plate));
+
   const lines = ['Осмотр авто', 'Водитель: ' + d.driver, 'Госномер: ' + d.plate, 'Пробег: ' + d.odo + ' км',
     'Замечаний: ' + problems.length, ''];
   names.forEach(n => lines.push((d.items[n].s === 'ok' ? '✓ ' : '✗ ') + n +
@@ -130,18 +141,67 @@ function sendToHubex_(d, names, problems, folderUrl) {
     NotesHtml: lines.map(l => '<p>' + esc_(l) + '</p>').join('')
   };
   if (HUBEX_COMPANY_ID) body.companyID = HUBEX_COMPANY_ID;
-  const task = hubex_('post', '/WORK/Tasks', body);
+  if (assetID) body.assetID = assetID;
+  const task = hubex_('post', '/WORK/Tasks', body);   // без заявки дальше нельзя — ошибка уйдёт письмом
 
-  [['1_front.jpg', d.photos.front], ['2_back.jpg', d.photos.back],
-   ['3_odometer.jpg', d.photos.odo], ['4_signature.png', d.sign]].forEach(f => {
-    if (!f[1]) return;
-    const m = String(f[1]).match(/^data:(.*?);base64,(.*)$/);
-    if (!m) return;
-    hubex_('post', '/WORK/TaskAttachments/upload/fromBody',
-      { taskID: task.id, fileName: f[0], contentType: m[1], file: m[2] });
+  step('фото и подпись', () => {
+    [['1_front.jpg', d.photos.front], ['2_back.jpg', d.photos.back],
+     ['3_odometer.jpg', d.photos.odo], ['4_signature.png', d.sign]].forEach(f => {
+      if (!f[1]) return;
+      const m = String(f[1]).match(/^data:(.*?);base64,(.*)$/);
+      if (!m) return;
+      hubex_('post', '/WORK/TaskAttachments/upload/fromBody',
+        { taskID: task.id, fileName: f[0], contentType: m[1], file: m[2] });
+    });
   });
-  fillChecklist_(task.id, d, names);   // чек-лист в заявке (после фото, чтобы их не потерять при ошибке)
+  step('чек-лист', () => fillChecklist_(task.id, d, names));
+  step('пробег и ТО', () => updateMileage_(plate, odo, assetID));
+  step('закрытие заявки', () => closeTask_(task.id));
+
+  if (errs.length) throw new Error('Заявка ' + task.number + ' создана, но были ошибки:\n' + errs.join('\n'));
   return task.number;
+}
+
+// Находит машину в «Объекты | Оборудование» по госномеру, а если нет — создаёт.
+function hubexAssetId_(plate) {
+  const found = hubex_('get', '/ES/Assets?searchText=' + encodeURIComponent(plate)) || {};
+  const ids = Object.keys(found);
+  for (let i = 0; i < ids.length; i++) {
+    const a = found[ids[i]];
+    if (a && String(a.name).trim().toUpperCase() === plate) return Number(a.id || ids[i]);
+  }
+  const body = { name: plate };
+  if (HUBEX_COMPANY_ID) body.companyID = HUBEX_COMPANY_ID;
+  return hubex_('post', '/ES/Assets', body).id;
+}
+
+// Пишет пробег и «следующее ТО» в поля объекта; при подходе ТО создаёт заявку и шлёт письмо.
+function updateMileage_(plate, odo, assetID) {
+  const p = PropertiesService.getScriptProperties();
+  const key = 'SVC_' + plate;
+  const st = JSON.parse(p.getProperty(key) || 'null') || { last: odo };
+  const next = st.last + SERVICE_INTERVAL_KM;
+
+  const aOdo = Number(p.getProperty('HUBEX_ATTR_ODO')), aNext = Number(p.getProperty('HUBEX_ATTR_NEXT'));
+  if (assetID && aOdo && aNext) {
+    const body = [{ assetID: assetID, data: [{ attributeID: aOdo, value: String(odo) }, { attributeID: aNext, value: String(next) }] }];
+    try { hubex_('put', '/ES/AssetAttributes/v2', body); } catch (e) { hubex_('post', '/ES/AssetAttributes/v2', body); }
+  }
+  if (odo >= next - SERVICE_WARN_KM && st.alerted !== next) {
+    const text = 'Машина ' + plate + ': пробег ' + odo + ' км, плановое ТО на ' + next + ' км (осталось ' + (next - odo) + ' км).';
+    const t = { taskTypeID: HUBEX_TO_TASK_TYPE_ID, RequestMethodID: 4, Notes: 'ТО: ' + text, NotesHtml: '<p>' + esc_('ТО: ' + text) + '</p>' };
+    if (assetID) t.assetID = assetID;
+    hubex_('post', '/WORK/Tasks', t);
+    try { MailApp.sendEmail(EMAIL, 'Скоро ТО — ' + plate, text); } catch (e) {}
+    st.alerted = next;
+  }
+  p.setProperty(key, JSON.stringify(st));
+}
+
+// Переводит осмотр в стадию «Выполнена», чтобы он не висел среди активных заявок.
+function closeTask_(taskID) {
+  if (!HUBEX_DONE_STAGE_ID) return;
+  hubex_('post', '/WORK/TaskStagingHistory', { taskID: taskID, taskStageID: HUBEX_DONE_STAGE_ID });
 }
 
 // Прикрепляет чек-лист «Осмотр авто» к заявке и проставляет результаты по пунктам.
@@ -177,6 +237,37 @@ function hubexCreateChecklist() {
 function hubexShowIds() {
   Logger.log('TaskTypes: ' + JSON.stringify(hubex_('get', '/WORK/TaskTypes')).slice(0, 2000));
   Logger.log('Companies: ' + JSON.stringify(hubex_('get', '/ES/Companies')).slice(0, 2000));
+}
+
+// Запустить ОДИН раз: создаёт в HubEx поля объекта «Пробег, км» и «Следующее ТО, км».
+function hubexSetupAttributes() {
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty('HUBEX_ATTR_ODO')) { Logger.log('Поля уже созданы'); return; }
+  const types = hubex_('get', '/COMMON/AttributeTypes');
+  Logger.log('AttributeTypes: ' + JSON.stringify(types).slice(0, 1500));
+  let numID = null;
+  Object.keys(types).forEach(k => {
+    if (!numID && /(number|numeric|integer|decimal|float|числ|цел)/.test(JSON.stringify(types[k]).toLowerCase())) numID = Number(k);
+  });
+  if (!numID) throw new Error('Не нашёл числовой тип поля. Пришлите строку AttributeTypes из журнала.');
+  const mk = name => ({ name: name, attributeTypeID: numID, isPublic: false, isRelevantForAsset: true });
+  const r = hubex_('post', '/COMMON/Attributes', [mk('Пробег, км'), mk('Следующее ТО, км')]);
+  const ids = (Array.isArray(r) ? r : Object.keys(r)).map(x => Number(x && x.id ? x.id : x));
+  p.setProperty('HUBEX_ATTR_ODO', String(ids[0]));
+  p.setProperty('HUBEX_ATTR_NEXT', String(ids[1]));
+  Logger.log('Созданы поля: ' + ids.join(', '));
+}
+
+// Показывает стадии, на которые можно перевести заявку (смотреть в журнале). TASK_ID — любая ваша заявка-осмотр.
+function hubexShowStages() {
+  const TASK_ID = 89;
+  Logger.log('Stages: ' + JSON.stringify(hubex_('get', '/WORK/Tasks/' + TASK_ID + '/stages/next')).slice(0, 2000));
+}
+
+// После выполненного ТО: впишите госномер и пробег ТО и запустите — отсчёт начнётся заново.
+function serviceDone() {
+  const PLATE = '555AAA02', KM = 12000;
+  PropertiesService.getScriptProperties().setProperty('SVC_' + PLATE, JSON.stringify({ last: KM }));
 }
 
 // ====== МЕСЯЧНЫЙ ОТЧЁТ ======
