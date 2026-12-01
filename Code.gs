@@ -140,7 +140,37 @@ function sendToHubex_(d, names, problems, folderUrl) {
     hubex_('post', '/WORK/TaskAttachments/upload/fromBody',
       { taskID: task.id, fileName: f[0], contentType: m[1], file: m[2] });
   });
+  fillChecklist_(task.id, d, names);   // чек-лист в заявке (после фото, чтобы их не потерять при ошибке)
   return task.number;
+}
+
+// Прикрепляет чек-лист «Осмотр авто» к заявке и проставляет результаты по пунктам.
+function fillChecklist_(taskID, d, names) {
+  const clID = Number(PropertiesService.getScriptProperties().getProperty('HUBEX_CHECKLIST_ID'));
+  if (!clID) return;  // чек-лист ещё не создан: запустите hubexCreateChecklist
+  const added = hubex_('post', '/WORK/Tasks/' + taskID + '/checkLists', [{ checkListID: clID }]);
+  const tclID = (Array.isArray(added) ? added[0] : added).id;
+  const base = '/WORK/Tasks/' + taskID + '/checkLists/' + tclID + '/results';
+  const res = hubex_('get', base);
+  const upd = [];
+  Object.keys(res).forEach(k => {
+    const it = d.items[res[k].name];
+    if (!it) return;
+    upd.push({ id: Number(k), isChecked: it.s === 'ok', value: it.s === 'bad' ? String(it.c || 'Замечание') : '' });
+  });
+  if (upd.length) hubex_('put', base, upd);
+}
+
+// Запустить ОДИН раз вручную: создаёт в HubEx чек-лист «Осмотр авто» с пунктами и запоминает его ID.
+function hubexCreateChecklist() {
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty('HUBEX_CHECKLIST_ID')) { Logger.log('Чек-лист уже создан: ' + p.getProperty('HUBEX_CHECKLIST_ID')); return; }
+  const ids = hubex_('post', '/WORK/CheckLists', [{ name: 'Осмотр авто', description: 'Ежедневный осмотр автомобиля водителем' }]);
+  const id = Array.isArray(ids) ? ids[0] : ids;
+  const data = itemNames_().map((n, i) => ({ name: n, sortOrder: i + 1 }));
+  hubex_('post', '/WORK/CheckListItems', [{ checkListID: id, data: data }]);
+  p.setProperty('HUBEX_CHECKLIST_ID', String(id));
+  Logger.log('Создан чек-лист ID ' + id + ', пунктов: ' + data.length);
 }
 
 // Запустить вручную один раз: покажет ID типов заявок и компаний (Вид → Журналы выполнения).
