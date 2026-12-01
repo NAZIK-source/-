@@ -50,6 +50,7 @@ function submitReport(d) {
   if (!d.driver || !d.plate || !d.odo) throw new Error('Не заполнены данные');
   if (!d.photos || !d.photos.front || !d.photos.back || !d.photos.odo) throw new Error('Нет всех 3 фото');
 
+  d.plate = normalizePlate_(d.plate);   // автоисправление раскладки и регистра
   const names = itemNames_();
   const problems = names.filter(n => d.items[n] && d.items[n].s === 'bad');
   names.forEach(n => { if (!d.items[n]) throw new Error('Не отмечен пункт: ' + n); });
@@ -329,6 +330,57 @@ function serviceDone() {
   PropertiesService.getScriptProperties().setProperty('SVC_' + PLATE, JSON.stringify({ last: KM }));
 }
 
+// ====== ГОСНОМЕР: автоисправление ======
+// Русские буквы, похожие на латинские (А В Е К М Н О Р С Т Х У), заменяются латинскими, пробелы и дефисы убираются.
+const PLATE_MAP_ = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'У': 'Y' };
+function normalizePlate_(p) {
+  return String(p).toUpperCase().replace(/[\s\-_.]+/g, '').replace(/[АВЕКМНОРСТХУ]/g, c => PLATE_MAP_[c]);
+}
+
+// ====== НЕДЕЛЬНЫЙ ОТЧЁТ ПО ПРОБЕГАМ ======
+// Запускается сам по понедельникам в 8:00 (настраивается через setup) и шлёт отчёт за последние 7 дней.
+function sendWeeklyReport() {
+  const now = new Date();
+  const from = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+  const props = PropertiesService.getScriptProperties();
+  const data = journal_().getDataRange().getValues().slice(1).filter(r => r[0] instanceof Date && r[2]);
+  const byPlate = {};
+  data.forEach(r => { const p = normalizePlate_(r[2]); (byPlate[p] = byPlate[p] || []).push(r); });
+
+  const fmt = d => Utilities.formatDate(d, TZ, 'dd.MM');
+  const title = 'Пробеги за неделю ' + fmt(from) + '–' + fmt(now);
+  const plates = Object.keys(byPlate).sort();
+  if (!plates.length) { MailApp.sendEmail(EMAIL, title, 'Осмотров пока нет.'); return; }
+
+  const rows = plates.map(p => {
+    const all = byPlate[p].sort((a, b) => a[0] - b[0]);
+    const wk = all.filter(r => r[0] >= from);
+    const before = all.filter(r => r[0] < from);
+    const lastOdo = Number(all[all.length - 1][3]);
+    let km = '—', bad = 0;
+    if (wk.length) {
+      const base = before.length ? Number(before[before.length - 1][3]) : Number(wk[0][3]);
+      km = Number(wk[wk.length - 1][3]) - base;
+      bad = wk.reduce((s, r) => s + Number(r[4] || 0), 0);
+    }
+    const st = JSON.parse(props.getProperty('SVC_' + p) || 'null');
+    let to = '—', note = '';
+    if (st) {
+      const next = st.last + SERVICE_INTERVAL_KM, left = next - lastOdo;
+      to = next + ' км (осталось ' + left + ')';
+      note = left < 0 ? '❗ ТО просрочено' : (left <= SERVICE_WARN_KM ? '⚠ ТО скоро' : '');
+    }
+    return { p: p, cnt: wk.length, km: km, odo: lastOdo, bad: bad, to: to, note: note };
+  });
+
+  const cell = 'style="border:1px solid #ccc;padding:6px 10px"';
+  const html = '<h3>' + title + '</h3><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">' +
+    '<tr style="background:#eee">' + ['Госномер', 'Осмотров', 'Пробег за неделю, км', 'Текущий пробег, км', 'Замечаний', 'Следующее ТО', ''].map(h => '<th ' + cell + '>' + h + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr>' + [r.p, r.cnt, r.km, r.odo, r.bad, r.to, r.note].map(v => '<td ' + cell + '>' + v + '</td>').join('') + '</tr>').join('') + '</table>';
+  const text = title + '\n\n' + rows.map(r => r.p + ': осмотров ' + r.cnt + ', за неделю ' + r.km + ' км, пробег ' + r.odo + ', замечаний ' + r.bad + ', ТО ' + r.to + ' ' + r.note).join('\n');
+  MailApp.sendEmail({ to: EMAIL, subject: title, body: text, htmlBody: html });
+}
+
 // ====== МЕСЯЧНЫЙ ОТЧЁТ ======
 // Запускается сам 1-го числа в 8:00 и шлёт отчёт за ПРОШЛЫЙ месяц.
 function sendMonthlyReport() {
@@ -370,9 +422,11 @@ function sendMonthlyReport() {
 // Запустить ОДИН раз вручную: создаёт журнал и автозапуск отчёта.
 function setup() {
   journal_();
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendMonthlyReport')
+  ScriptApp.getProjectTriggers()
+    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
+  ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
 }
 
 // ====== ВСПОМОГАТЕЛЬНОЕ ======
