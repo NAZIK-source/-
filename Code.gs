@@ -13,7 +13,7 @@ const HUBEX_COMPANY_ID = 6;
 const HUBEX_ASSET_TYPE_ID = 2;
 const HUBEX_ASSET_CLASS_ID = 1;
 const HUBEX_PARENT_ASSET_ID = 772710;
-const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
+const HUBEX_AUTO_CLOSE = true;  // осмотр сразу доводится до финальной стадии (false = оставлять «Новой»)
 const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
 const SERVICE_INTERVAL_KM = 10000; // ТО каждые N км
 const SERVICE_WARN_KM = 500;       // предупреждать за N км до ТО
@@ -229,10 +229,19 @@ function hubexEnsureDistrict_(assetID) {
   }
 }
 
-// Переводит осмотр в стадию «Выполнена», чтобы он не висел среди активных заявок.
+// Ведёт заявку по стадиям до финальной («Выполнена»/закрыта), чтобы осмотр не висел среди активных.
 function closeTask_(taskID) {
-  if (!HUBEX_DONE_STAGE_ID) return;
-  hubex_('post', '/WORK/TaskStagingHistory', { taskID: taskID, taskStageID: HUBEX_DONE_STAGE_ID });
+  if (!HUBEX_AUTO_CLOSE) return;
+  for (let i = 0; i < 6; i++) {
+    const next = hubex_('get', '/WORK/Tasks/' + taskID + '/stages/next') || {};
+    const ids = Object.keys(next);
+    if (!ids.length) return;
+    const fin = ids.filter(k => next[k].isFinishStage);
+    const pos = ids.filter(k => next[k].isPositiveResult !== false);
+    const pick = (fin.length ? fin : (pos.length ? pos : ids))[0];
+    hubex_('post', '/WORK/TaskStagingHistory', { taskID: taskID, taskStageID: Number(pick) });
+    if (fin.length) return;
+  }
 }
 
 // Прикрепляет чек-лист «Осмотр авто» к заявке и проставляет результаты по пунктам.
