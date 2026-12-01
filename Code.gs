@@ -8,7 +8,7 @@ const TZ = 'Asia/Almaty';
 // HubEx
 const HUBEX_ENABLED = true;
 const HUBEX_API = 'https://api.hubex.ru/fsm';
-const HUBEX_TASK_TYPE_ID = 0;  // ВПИШИТЕ: ID типа заявки (запустите hubexShowIds и посмотрите журнал)
+const HUBEX_TASK_TYPE_ID = 1;  // 1 = Внеплановая (ID типа заявки, см. hubexShowIds)
 const HUBEX_COMPANY_ID = 0;    // 0 = не указывать компанию-заказчика
 const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
 const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
