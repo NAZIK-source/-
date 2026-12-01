@@ -9,10 +9,10 @@ const TZ = 'Asia/Almaty';
 const HUBEX_ENABLED = true;
 const HUBEX_API = 'https://api.hubex.ru/fsm';
 const HUBEX_TASK_TYPE_ID = 1;  // 1 = Внеплановая (ID типа заявки, см. hubexShowIds)
-const HUBEX_COMPANY_ID = 0;    // 0 = не указывать компанию-заказчика
-const HUBEX_ASSET_TYPE_ID = 0;   // ID типа оборудования для машин (см. hubexShowRefs)
-const HUBEX_ASSET_CLASS_ID = 0;  // ID класса оборудования для машин (см. hubexShowRefs)
-const HUBEX_PARENT_ASSET_ID = 0; // ID объекта «Автопарк» (с адресом), внутри которого создаются машины
+const HUBEX_COMPANY_ID = 6;
+const HUBEX_ASSET_TYPE_ID = 2;
+const HUBEX_ASSET_CLASS_ID = 1;
+const HUBEX_PARENT_ASSET_ID = 772710;
 const HUBEX_DONE_STAGE_ID = 0; // ID стадии «Выполнена»: осмотр сразу закрывается (см. hubexShowStages). 0 = не закрывать
 const HUBEX_TO_TASK_TYPE_ID = 11; // тип заявки для напоминания о ТО (11 = Плановая ППР)
 const SERVICE_INTERVAL_KM = 10000; // ТО каждые N км
