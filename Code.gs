@@ -221,7 +221,11 @@ function hubexEnsureDistrict_(assetID) {
   const list = Array.isArray(ds) ? ds : Object.keys(ds || {}).map(k => Object.assign({ id: Number(k) }, ds[k]));
   const pick = list.find(x => /основн/i.test(x.name || '')) || list.find(x => x.isDefault) || list[0];
   if (!pick) throw new Error('В HubEx нет участков');
-  hubex_('post', '/ES/AssetDistricts', [{ assetID: assetID, data: [{ id: pick.id }] }]);
+  try {
+    hubex_('post', '/ES/AssetDistricts', { assetID: assetID, data: [{ id: pick.id }] });
+  } catch (e) {
+    hubex_('put', '/ES/Assets', { assets: [assetID], addedDistricts: [pick.id] });   // запасной способ
+  }
 }
 
 // Переводит осмотр в стадию «Выполнена», чтобы он не висел среди активных заявок.
