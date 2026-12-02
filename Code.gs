@@ -423,11 +423,12 @@ function sendMonthlyReport() {
 function setup() {
   journal_();
   ScriptApp.getProjectTriggers()
-    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks', 'checkDailyTasks'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
   ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
   ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(5).nearMinute(30).create();   // ~05:30
+  ScriptApp.newTrigger('checkDailyTasks').timeBased().everyDays(1).atHour(7).nearMinute(50).create();   // ~07:50
 }
 
 // ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~05:30 создаёт, срок до 07:45; создаёт в HubEx заявку на каждую машину) ======
@@ -461,6 +462,23 @@ function dailyCarTasks() {
     } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
   });
   if (errs.length) MailApp.sendEmail(EMAIL, 'Ежедневные осмотры: ошибки HubEx', errs.join('\n'));
+}
+
+// Через ~5 минут после срока (07:45) шлёт письмо: какие утренние заявки на осмотр не закрыты.
+function checkDailyTasks() {
+  const day = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
+  const open = [];
+  DAILY_CARS.forEach(c => {
+    const assetID = hubexAssetId_(c.plate);
+    const list = hubex_('get', '/WORK/Tasks?limit=20&assetID=' + assetID) || {};
+    const todays = Object.keys(list).map(k => list[k]).filter(t =>
+      String(t.notes || '').indexOf('Ежедневный осмотр') === 0 && String(t.notes).indexOf(day) >= 0);
+    if (!todays.length) { open.push(c.plate + ' (' + c.model + '): заявка не найдена'); return; }
+    if (!todays.some(t => /закрыт|выполнен/i.test((t.taskStatus && t.taskStatus.name) || '')))
+      open.push(c.plate + ' (' + c.model + '): не выполнен осмотр — ' +
+        (todays[0].listAssignedTo || []).map(a => a.lastName + ' ' + a.firstName).join(', '));
+  });
+  if (open.length) MailApp.sendEmail(EMAIL, 'Осмотр авто ' + day + ': не заполнено ' + open.length, open.join('\n'));
 }
 
 // ====== ВСПОМОГАТЕЛЬНОЕ ======
