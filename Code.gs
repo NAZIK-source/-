@@ -423,10 +423,41 @@ function sendMonthlyReport() {
 function setup() {
   journal_();
   ScriptApp.getProjectTriggers()
-    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
   ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
+  ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(8).create();
+}
+
+// ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро в 8:00 создаёт в HubEx заявку на каждую машину) ======
+// userID — ID исполнителя в HubEx. Если у машины не указан исполнитель, заявка создаётся без назначения.
+const DAILY_CARS = [
+  { plate: '592FW02', model: 'MAN TGL (АГП)',                 users: [2, 36] },
+  { plate: '762FZ02', model: 'SsangYong Rexton Sports (АГП)', users: [2, 36] },
+  { plate: '195FY02', model: 'ГАЗ A22R33-20 (Газель Next)',   users: [2, 36] },
+  { plate: '171FY02', model: 'Lexus GX 550',                  users: [20] },
+  { plate: '747GI02', model: 'Volkswagen Caddy',              users: [2, 36] },
+  { plate: '719GA02', model: 'Volkswagen Polo',               users: [2, 36] },
+  { plate: '266GZ02', model: 'Chevrolet Cobalt',              users: [] },   // Мархиев И.Д. — впишите его ID из HubEx
+  { plate: '217GZ02', model: 'Chevrolet Cobalt',              users: [33] }
+];
+
+function dailyCarTasks() {
+  const day = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
+  const clID = Number(PropertiesService.getScriptProperties().getProperty('HUBEX_CHECKLIST_ID'));
+  const errs = [];
+  DAILY_CARS.forEach(c => {
+    try {
+      const assetID = hubexAssetId_(c.plate);
+      const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day;
+      const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
+        assetID: assetID, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>' });
+      if (clID) hubex_('post', '/WORK/Tasks/' + t.id + '/checkLists', [{ checkListID: clID }]);
+      (c.users || []).forEach(u => hubex_('post', '/WORK/TaskAssignmentHistory', [{ taskID: t.id, userID: u }]));
+    } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
+  });
+  if (errs.length) MailApp.sendEmail(EMAIL, 'Ежедневные осмотры: ошибки HubEx', errs.join('\n'));
 }
 
 // ====== ВСПОМОГАТЕЛЬНОЕ ======
