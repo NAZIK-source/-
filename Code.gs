@@ -429,12 +429,13 @@ function sendMonthlyReport() {
 function setup() {
   journal_();
   ScriptApp.getProjectTriggers()
-    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks', 'checkDailyTasks'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks', 'checkDailyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
   ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
   ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(5).nearMinute(30).create();   // ~05:30
   ScriptApp.newTrigger('checkDailyTasks').timeBased().everyDays(1).atHour(7).nearMinute(50).create();   // ~07:50
+  ScriptApp.newTrigger('syncHubexInspections').timeBased().everyHours(1).create();   // раз в час переносит пробег из выполненных заявок
 }
 
 // ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~05:30 создаёт, срок до 07:45; создаёт в HubEx заявку на каждую машину) ======
@@ -485,6 +486,59 @@ function checkDailyTasks() {
         (todays[0].listAssignedTo || []).map(a => a.lastName + ' ' + a.firstName).join(', '));
   });
   if (open.length) MailApp.sendEmail(EMAIL, 'Осмотр авто ' + day + ': не заполнено ' + open.length, open.join('\n'));
+}
+
+// ====== ПРОБЕГ И ЗАМЕЧАНИЯ ИЗ ЗАЯВОК HUBEX ======
+// Раз в час берёт выполненные заявки «Ежедневный осмотр», переносит пробег в карточку машины и журнал (для отчётов),
+// проверяет ТО (за 500 км — письмо) и шлёт письмо, если есть замечания по машине.
+const SYNC_SKIP_TASKS = [125];   // тестовые заявки, которые не нужно учитывать
+
+function syncHubexInspections() {
+  const props = PropertiesService.getScriptProperties();
+  const names = itemNames_();
+  const errs = [];
+  DAILY_CARS.forEach(c => {
+    try {
+      const assetID = hubexAssetId_(c.plate);
+      const list = hubex_('get', '/WORK/Tasks?limit=15&assetID=' + assetID) || {};
+      Object.keys(list).forEach(k => {
+        const t = list[k], id = Number(k);
+        if (String(t.notes || '').indexOf('Ежедневный осмотр') !== 0) return;
+        if (SYNC_SKIP_TASKS.indexOf(id) >= 0 || props.getProperty('SYNC_' + id)) return;
+        if (!/закрыт|выполнен/i.test((t.taskStatus && t.taskStatus.name) || '')) return;   // ждём, пока водитель выполнит заявку
+        const cl = hubex_('get', '/WORK/Tasks/' + id + '/checkLists') || {};
+        const tcl = Object.keys(cl)[0];
+        if (!tcl) return;
+        const res = hubex_('get', '/WORK/Tasks/' + id + '/checkLists/' + tcl + '/results') || {};
+        let odo = 0, remark = '';
+        const state = {};
+        Object.keys(res).forEach(rk => {
+          const r = res[rk], n = String(r.name || '');
+          if (/^Пробег/.test(n)) odo = Number(String(r.value || '').replace(/\s/g, '')) || 0;
+          else if (/^Замечания/.test(n)) remark = String(r.value || '').trim();
+          else state[n] = String(r.value || '');
+        });
+        if (!odo) return;   // пробег не введён — не учитываем
+        const bad = names.filter(n => state[n] === 'bad');
+        const remarkReal = remark && !/^(нет|нету|не\s*(имеется|выявлено)|ок|ok|-|—|\.)?[\s.!]*$/i.test(remark);
+        const driver = (t.listAssignedTo || [t.assignedTo]).filter(Boolean).map(a => a.lastName + ' ' + (a.firstName || '')).join(', ');
+        const link = 'https://app.hubex.ru/alcity-stroy/tasks/' + id;
+        const problemsText = bad.join('; ') + (remarkReal ? (bad.length ? '; ' : '') + remark : '');
+        const row = [new Date(), driver, c.plate, odo, bad.length + (remarkReal && !bad.length ? 1 : 0)]
+          .concat(names.map(n => state[n] === 'ok' ? 'ОК' : (state[n] === 'bad' ? 'НЕТ' : '')))
+          .concat([problemsText, link]);
+        journal_().appendRow(row);
+        updateMileage_(c.plate, odo, assetID);
+        if (bad.length || remarkReal) {
+          MailApp.sendEmail(EMAIL, 'Осмотр: замечания — ' + c.plate,
+            'Госномер: ' + c.plate + ' (' + c.model + ')\nИсполнитель: ' + driver + '\nПробег: ' + odo + ' км\n\n' +
+            (bad.length ? 'Не в порядке: ' + bad.join(', ') + '\n' : '') + (remarkReal ? 'Замечания: ' + remark + '\n' : '') + '\nЗаявка: ' + link);
+        }
+        props.setProperty('SYNC_' + id, '1');
+      });
+    } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
+  });
+  if (errs.length) MailApp.sendEmail(EMAIL, 'Синхронизация осмотров HubEx: ошибки', errs.join('\n'));
 }
 
 // ====== ВСПОМОГАТЕЛЬНОЕ ======
