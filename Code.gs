@@ -439,7 +439,7 @@ const DAILY_CARS = [
   { plate: '171FY02', model: 'Lexus GX 550',                  users: [20] },
   { plate: '747GI02', model: 'Volkswagen Caddy',              users: [2, 36] },
   { plate: '719GA02', model: 'Volkswagen Polo',               users: [2, 36] },
-  { plate: '266GZ02', model: 'Chevrolet Cobalt',              users: [] },   // Мархиев И.Д. — впишите его ID из HubEx
+  { plate: '266GZ02', model: 'Chevrolet Cobalt',              users: [31] },   // Мархиев И.Д.
   { plate: '217GZ02', model: 'Chevrolet Cobalt',              users: [33] }
 ];
 
