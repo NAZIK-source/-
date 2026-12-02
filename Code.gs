@@ -454,7 +454,7 @@ function dailyCarTasks() {
       const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
         assetID: assetID, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>' });
       if (clID) hubex_('post', '/WORK/Tasks/' + t.id + '/checkLists', [{ checkListID: clID }]);
-      (c.users || []).forEach(u => hubex_('post', '/WORK/TaskAssignmentHistory', [{ taskID: t.id, userID: u }]));
+      if ((c.users || []).length) hubex_('post', '/WORK/TaskAssignmentHistory', c.users.map(u => ({ taskID: t.id, userID: u })));   // все исполнители одним запросом
     } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
   });
   if (errs.length) MailApp.sendEmail(EMAIL, 'Ежедневные осмотры: ошибки HubEx', errs.join('\n'));
