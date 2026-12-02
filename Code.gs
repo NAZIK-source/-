@@ -256,8 +256,14 @@ function fillChecklist_(taskID, d, names) {
   const upd = [];
   Object.keys(res).forEach(k => {
     const it = d.items[res[k].name];
-    if (!it) return;
-    upd.push({ id: Number(k), isChecked: it.s === 'ok', value: it.s === 'bad' ? String(it.c || 'Замечание') : '' });
+    if (!it) {
+      if (/^Замечания/.test(res[k].name)) {
+        const bad = Object.keys(d.items).filter(n => d.items[n].s === 'bad').map(n => n + ': ' + (d.items[n].c || 'замечание'));
+        if (bad.length) upd.push({ id: Number(k), value: bad.join('; ') });
+      }
+      return;
+    }
+    upd.push({ id: Number(k), isChecked: it.s === 'ok', value: it.s === 'ok' ? 'ok' : (it.s === 'bad' ? 'bad' : '') });   // пункты «ОК / Нет»
   });
   if (upd.length) hubex_('put', base, upd);
 }
