@@ -427,10 +427,10 @@ function setup() {
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
   ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
-  ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(8).create();
+  ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(5).nearMinute(30).create();   // ~05:30
 }
 
-// ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро в 8:00 создаёт в HubEx заявку на каждую машину) ======
+// ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~05:30 создаёт, срок до 07:45; создаёт в HubEx заявку на каждую машину) ======
 // userID — ID исполнителя в HubEx. Если у машины не указан исполнитель, заявка создаётся без назначения.
 const DAILY_CARS = [
   { plate: '592FW02', model: 'MAN TGL (АГП)',                 users: [2, 36] },
@@ -445,6 +445,8 @@ const DAILY_CARS = [
 
 function dailyCarTasks() {
   const day = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
+  const iso = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const from = iso + 'T05:30:00', till = iso + 'T07:45:00';   // окно выполнения
   const clID = Number(PropertiesService.getScriptProperties().getProperty('HUBEX_CHECKLIST_ID'));
   const errs = [];
   DAILY_CARS.forEach(c => {
@@ -452,9 +454,10 @@ function dailyCarTasks() {
       const assetID = hubexAssetId_(c.plate);
       const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day;
       const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
-        assetID: assetID, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>' });
+        assetID: assetID, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
+        requestedStartDateTime: from, requestedFinishDateTime: till });
       if (clID) hubex_('post', '/WORK/Tasks/' + t.id + '/checkLists', [{ checkListID: clID }]);
-      if ((c.users || []).length) hubex_('post', '/WORK/TaskAssignmentHistory', c.users.map(u => ({ taskID: t.id, userID: u })));   // все исполнители одним запросом
+      if ((c.users || []).length) hubex_('post', '/WORK/TaskAssignmentHistory', c.users.map(u => ({ taskID: t.id, userID: u, scheduledStartDateTime: from, scheduledFinishDateTime: till })));   // все исполнители одним запросом
     } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
   });
   if (errs.length) MailApp.sendEmail(EMAIL, 'Ежедневные осмотры: ошибки HubEx', errs.join('\n'));
