@@ -455,7 +455,7 @@ function dailyCarTasks() {
       const assetID = hubexAssetId_(c.plate);
       const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day;
       const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
-        assetID: assetID, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
+        assetID: assetID, workTypeID: 16, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
         requestedStartDateTime: from, requestedFinishDateTime: till });
       if (clID) hubex_('post', '/WORK/Tasks/' + t.id + '/checkLists', [{ checkListID: clID }]);
       if ((c.users || []).length) hubex_('post', '/WORK/TaskAssignmentHistory', c.users.map(u => ({ taskID: t.id, userID: u, scheduledStartDateTime: from, scheduledFinishDateTime: till })));   // все исполнители одним запросом
