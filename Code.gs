@@ -438,6 +438,13 @@ function setup() {
   ScriptApp.newTrigger('syncHubexInspections').timeBased().everyHours(1).create();   // раз в час переносит пробег из выполненных заявок
 }
 
+// Пауза: удаляет триггеры HubEx (заявки, проверки, синхронизацию). Вернуть — запустить setup().
+function pauseHubex() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => ['dailyCarTasks', 'checkDailyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+}
+
 // ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~05:30 создаёт, срок до 07:45; создаёт в HubEx заявку на каждую машину) ======
 // userID — ID исполнителя в HubEx. Если у машины не указан исполнитель, заявка создаётся без назначения.
 const DAILY_CARS = [
