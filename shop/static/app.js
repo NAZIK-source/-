@@ -154,6 +154,11 @@ function waOrder(){db().then(function(all){var m={};all.forEach(function(p){m[p.
  var t=0,l=Object.keys(c).filter(function(i){return m[i]}).map(function(i){var s=m[i].p*c[i];t+=s;return"• "+m[i].n+" × "+c[i]+(m[i].p?" = "+money(s):"")});
  if(!l.length)return;var txt="Здравствуйте! Хочу заказать:\n"+l.join("\n")+"\nИтого: "+money(t),w=SH.wa||"";
  window.open(w+(w.indexOf("?")>-1?"&":"?")+"text="+encodeURIComponent(txt),"_blank")})}
+/* недавно просмотренные */
+var pd=$(".pdp");if(pd&&pd.dataset.pid){var rv=get("rv"),cur=pd.dataset.pid;
+ db().then(function(all){var m={};all.forEach(function(p){m[p.i]=p});var ids=rv.filter(function(i){return i!==cur&&m[i]&&m[i].r}).slice(0,4);
+  if(ids.length&&$("#rv")){$("#rv").innerHTML='<h2>Вы смотрели</h2><div class="grid">'+ids.map(function(i){return tile(m[i])}).join("")+'</div>';paint();tr($("#rv"))}});
+ var n=[cur].concat(rv.filter(function(i){return i!==cur})).slice(0,12);try{localStorage.setItem("rv",JSON.stringify(n))}catch(e){}}
 /* язык RU / KZ */
 var L="ru";try{L=localStorage.getItem("lang")==="kz"?"kz":"ru"}catch(e){}
 var D=null,RE=[];

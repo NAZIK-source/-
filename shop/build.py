@@ -264,10 +264,13 @@ def product_page(p, groups, rel, cross=()):
         del ld["offers"]
     if p["image"]:
         ld["image"] = f"{SITE_URL}/{p['image']}"
+    ld_bc = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE_URL + u} for i, (n, u) in enumerate(
+            [("Главная", "/"), (p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], p["url"])])]}
     desc = f'{p["name"]} — {money(p["price"]) if p["price"] else "цена по запросу"}. {p["description"]}'[:160]
-    return (head(f'{p["name"]} — купить в {CITY} | {SHOP}', desc, p["url"], f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>')
+    return (head(f'{p["name"]} — купить в {CITY} | {SHOP}', desc, p["url"], f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(ld_bc, ensure_ascii=False)}</script>')
             + header(groups) + crumbs([(p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], None)])
-            + f"""<div class="pdp"><div class="pimg">{img}{badges(p)}</div><div><h1>{e(p["name"])}</h1>
+            + f"""<div class="pdp" data-pid="{e(p["id"])}"><div class="pimg">{img}{badges(p)}</div><div><h1>{e(p["name"])}</h1>
 <p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
@@ -275,7 +278,7 @@ def product_page(p, groups, rel, cross=()):
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
 {sizes_block(p)}<h2>Описание</h2><p id="pdesc">{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
 {f'<h2>С этим покупают</h2><div class="grid">{"".join(card(x) for x in cross)}</div>' if cross else ""}
-<h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div>""" + footer())
+<h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div><div id="rv"></div>""" + footer())
 
 
 def main():
@@ -382,10 +385,15 @@ def main():
         lazy = "" if i == 0 else 'loading="lazy"'
         sl += f'<div class="slide{" on" if i == 0 else ""}"><img class="sbg" src="/{im}" alt="" {lazy}><div class="st"><h2>{e(t)}</h2><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div></div>'
     dots = "".join(f'<i{" class=on" if i == 0 else ""}></i>' for i in range(len(slides)))
+    perks = "".join(f'<div class="perk"><b>{e(t)}</b><span>{e(d)}</span></div>' for t, d in (
+        ("Доставка по Казахстану", "Алматы и регионы"), ("Помощь в подборе", "Подскажем и рассчитаем"),
+        ("Гарантия производителя", "На всю сантехнику"), ("Заказ в WhatsApp", "Ответим в рабочее время")))
+    org = {"@context": "https://schema.org", "@type": "Store", "name": SHOP, "url": SITE_URL, "telephone": PHONE,
+           "address": {"@type": "PostalAddress", "addressLocality": CITY, "addressCountry": "KZ"}}
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
-    write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
+    write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
           + header(groups) + f'{slider}'
-          + f'<div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
+          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
     seen_v, sale_items = set(), []
     for p in items:
         if p["old"] and id(p["vars"][0]) not in seen_v:
@@ -423,6 +431,9 @@ def main():
 
     compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"], "r": 1 if p["rep"] else 0, "vl": p["vlabel"], "sp": [list(x) for x in p["specs"]]} for p in items]
     (OUT / "products.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if not DEMO:
+        (OUT / "404.html").write_text(head(f"Страница не найдена — {SHOP}", "Страница не найдена", "/404.html", '<meta name="robots" content="noindex">') + header(groups)
+            + '<article class="page" style="text-align:center"><h1>Страница не найдена</h1><p>Возможно, товар переехал или ссылка устарела.</p><p><a class="btn" href="/">На главную</a></p></article>' + footer(), encoding="utf-8")
     kz = dict(i18n.KZ)
     (OUT / "i18n-kz.json").write_text(json.dumps({"d": kz, "r": i18n.KZ_RE}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
