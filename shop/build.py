@@ -154,7 +154,7 @@ def header(groups):
 def footer():
     return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
-<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
+<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
 <script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}"}}</script><script src="/static/app.js"></script></body></html>"""
 
 
@@ -254,7 +254,7 @@ def main():
     if not DEMO:
         for f in (ROOT / "static").iterdir():
             shutil.copy(f, OUT / "static" / f.name)
-    used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"} | {f"images/slide-{i}.jpg" for i in range(1, 6)}
+    used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"} | {f"images/slide-{i}.jpg" for i in range(1, 7)}
     (OUT / "images").mkdir()
     for im in used_imgs:
         shutil.copy(ROOT / im, OUT / im)
@@ -340,7 +340,7 @@ def main():
               ("images/slide-4.jpg", "Душевые и поддоны", "Душевые стойки, поддоны, аксессуары", "/catalog/santehnika/", "Смотреть"),
               ("images/slide-5.jpg", "Бамбуковые панели и отделка", "Стеновые панели, 3D-панели, профили", "/catalog/bambukovye-paneli/", "Смотреть")]
     if sales:
-        slides.append(("images/slide-1.jpg", "Скидки до 15%", "Выгодные предложения на сантехнику и мебель", "/sale/", "Все акции"))
+        slides.append(("images/slide-6.jpg", "Скидки до 15%", "Выгодные предложения на сантехнику и мебель", "/sale/", "Все акции"))
     sl = ""
     for i, (im, t, d, href, btn) in enumerate(slides):
         lazy = "" if i == 0 else 'loading="lazy"'
