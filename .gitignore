@@ -2,3 +2,4 @@
 __pycache__/
 .venv/
 shop/dist/
+shop/dist-demo/

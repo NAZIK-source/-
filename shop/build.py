@@ -12,7 +12,8 @@ from collections import OrderedDict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-OUT = ROOT / "dist"
+DEMO = os.getenv("DEMO") == "1"  # демо: относительные ссылки, маленький набор, всё инлайн
+OUT = ROOT / ("dist-demo" if DEMO else "dist")
 SITE_URL = os.getenv("SITE_URL", "https://kttron.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
 PHONE = os.getenv("PHONE", "+7 700 123-45-67")
@@ -43,7 +44,7 @@ def load():
             if not row.get("name") or not row.get("price"):
                 continue
             row = {k: (v or "").strip() for k, v in row.items()}
-            slug = f"{slugify(row['name'])}-{row['id']}"
+            slug = row["id"] if DEMO else f"{slugify(row['name'])}-{row['id']}"
             if slug in seen:
                 continue
             seen.add(slug)
@@ -143,11 +144,15 @@ def product_page(p, groups, rel):
 
 def main():
     items = load()
+    if DEMO:
+        cnt = {}
+        items = [p for p in items if cnt.__setitem__(p["category"], cnt.get(p["category"], 0) + 1) or cnt[p["category"]] <= 10]
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "static").mkdir(parents=True)
-    for f in (ROOT / "static").iterdir():
-        shutil.copy(f, OUT / "static" / f.name)
+    if not DEMO:
+        for f in (ROOT / "static").iterdir():
+            shutil.copy(f, OUT / "static" / f.name)
 
     tree = OrderedDict()
     for g in sorted({p["group"] for p in items}, key=lambda g: GROUP_ORDER.index(g) if g in GROUP_ORDER else 99):
@@ -157,7 +162,32 @@ def main():
     groups = list(tree)
     urls = ["/"] + ["/cart/"]
 
+    css = (ROOT / "static/style.css").read_text(encoding="utf-8")
+    js = (ROOT / "static/app.js").read_text(encoding="utf-8")
+
     def write(path, content):
+        if DEMO:
+            depth = path.strip("/").count("/") + 1 if path != "/" else 0
+            pre = "../" * depth or "./"
+
+            content = content.replace('<link rel="stylesheet" href="/static/style.css">', f"<style>{css}</style>")
+
+            def fix(m):
+                u = m.group(2)
+                if u == "" or u.endswith("/"):
+                    u += "index.html"
+                return f'href="{pre}{u}"'
+
+            content = re.sub(r'(href)="/((?!/)[^"#]*)"', fix, content)
+            content = re.sub(r'href="/#', f'href="{pre}index.html#', content)
+            content = content.replace('<script src="/static/app.js"></script>', "<script>" + js + "</script>")
+            content = content.replace("window.SHOP={", f'window.SHOP={{root:"{pre}",demo:1,')
+            content = content.replace("[ВСТАВКА]", "")
+            if path == "/":  # главная публикуется как артефакт: он сам оборачивает страницу
+                title = re.search(r"<title>.*?</title>", content, re.S).group(0)
+                st = re.search(r"<style>.*?</style>", content, re.S).group(0)
+                body = content.split("<body>", 1)[1].rsplit("</body>", 1)[0]
+                content = title + st + body
         d = OUT / path.strip("/")
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(content, encoding="utf-8")

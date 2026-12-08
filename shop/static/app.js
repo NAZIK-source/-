@@ -1,5 +1,7 @@
 (function(){
 var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
+var SH=window.SHOP||{},R=SH.root||"/",IDX=SH.demo?"index.html":"";
+function U(u){return SH.root?R+u.slice(1)+IDX:u}
 var CUR=(window.SHOP||{}).cur||"₸";
 function money(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" "+CUR}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -16,7 +18,7 @@ document.addEventListener("click",function(ev){
  setTimeout(function(){b.textContent=t;b.classList.remove("done")},1200);
 });
 /* данные каталога (лениво) */
-var DB=null;function db(){return DB||(DB=fetch("/products.json").then(function(r){return r.json()}))}
+var DB=null;function db(){return DB||(DB=fetch(R+"products.json").then(function(r){return r.json()}))}
 /* поиск */
 function find(q,lim){q=q.toLowerCase().split(/\s+/).filter(Boolean);
  return db().then(function(a){var r=a.filter(function(p){var s=(p.n+" "+p.b+" "+p.c).toLowerCase();return q.every(function(w){return s.indexOf(w)>-1})});return lim?r.slice(0,lim):r})}
@@ -24,11 +26,11 @@ var qi=$("#q"),sr=$("#sres"),tm;
 if(qi){qi.addEventListener("input",function(){clearTimeout(tm);var v=qi.value.trim();
  if(v.length<2){sr.style.display="none";return}
  tm=setTimeout(function(){find(v,8).then(function(r){
-  sr.innerHTML=r.length?r.map(function(p){return'<a href="'+p.u+'"><span>'+esc(p.n)+'</span><b>'+money(p.p)+'</b></a>'}).join("")+'<a href="/search/?q='+encodeURIComponent(v)+'">Все результаты →</a>':'<a>Ничего не найдено</a>';
+  sr.innerHTML=r.length?r.map(function(p){return'<a href="'+U(p.u)+'"><span>'+esc(p.n)+'</span><b>'+money(p.p)+'</b></a>'}).join("")+'<a href="'+R+'search/'+IDX+'?q='+encodeURIComponent(v)+'">Все результаты →</a>':'<a>Ничего не найдено</a>';
   sr.style.display="block"})},200)});
- qi.addEventListener("keydown",function(e){if(e.key==="Enter"&&qi.value.trim())location.href="/search/?q="+encodeURIComponent(qi.value.trim())});
+ qi.addEventListener("keydown",function(e){if(e.key==="Enter"&&qi.value.trim())location.href=R+"search/"+IDX+"?q="+encodeURIComponent(qi.value.trim())});
  document.addEventListener("click",function(e){if(!e.target.closest(".search"))sr.style.display="none"})}
-function tile(p){return'<article class="card"><a class="im" href="'+p.u+'">'+(p.im?'<img loading="lazy" src="'+esc(p.im)+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+p.u+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b>'+money(p.p)+'</b></div><button class="add" data-add="'+p.i+'">В корзину</button></article>'}
+function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(p.im)+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b>'+money(p.p)+'</b></div><button class="add" data-add="'+p.i+'">В корзину</button></article>'}
 if($("#sgrid")){var sq=new URLSearchParams(location.search).get("q")||"";if(qi)qi.value=sq;
  find(sq).then(function(r){$("#scnt").textContent=r.length?"Найдено: "+r.length:"Ничего не найдено";$("#sgrid").innerHTML=r.slice(0,120).map(tile).join("")})}
 /* фильтры каталога */
@@ -50,14 +52,15 @@ if(list){var cards=$$(".card",list),PAGE=24,shown=PAGE,more=$("#more");
 var cartEl=$("#cart");
 if(cartEl){db().then(function(all){var map={};all.forEach(function(p){map[p.i]=p});
  function draw(){var c=getCart(),ids=Object.keys(c).filter(function(i){return map[i]}),t=0;
-  if(!ids.length){cartEl.innerHTML='<p>Корзина пуста. <a href="/" style="color:var(--acc)">Перейти в каталог</a></p>';$("#lead").hidden=true;return}
-  cartEl.innerHTML=ids.map(function(i){var p=map[i],q=c[i];t+=p.p*q;return'<div class="crow"><a href="'+p.u+'">'+esc(p.n)+'</a><input type="number" min="1" value="'+q+'" data-q="'+i+'"><b>'+money(p.p*q)+'</b><button data-rm="'+i+'" title="Удалить">×</button></div>'}).join("")+'<div class="total">Итого: <b>'+money(t)+'</b></div>';
+  if(!ids.length){cartEl.innerHTML='<p>Корзина пуста. <a href="'+R+IDX+'" style="color:var(--acc)">Перейти в каталог</a></p>';$("#lead").hidden=true;return}
+  cartEl.innerHTML=ids.map(function(i){var p=map[i],q=c[i];t+=p.p*q;return'<div class="crow"><a href="'+U(p.u)+'">'+esc(p.n)+'</a><input type="number" min="1" value="'+q+'" data-q="'+i+'"><b>'+money(p.p*q)+'</b><button data-rm="'+i+'" title="Удалить">×</button></div>'}).join("")+'<div class="total">Итого: <b>'+money(t)+'</b></div>';
   $("#lead").hidden=false}
  cartEl.addEventListener("change",function(e){var i=e.target.dataset.q;if(!i)return;var c=getCart();c[i]=Math.max(1,parseInt(e.target.value)||1);setCart(c);draw()});
  cartEl.addEventListener("click",function(e){var i=e.target.dataset.rm;if(!i)return;var c=getCart();delete c[i];setCart(c);draw()});
  draw();
  $("#lead").addEventListener("submit",function(e){e.preventDefault();var f=e.target,m=$("#msg"),c=getCart();
   var items=Object.keys(c).filter(function(i){return map[i]}).map(function(i){return{id:i,name:map[i].n,qty:c[i],price:map[i].p}});
+  if(SH.demo){m.textContent="Демо: в рабочей версии заявка уходит менеджеру в Telegram.";return}
   m.textContent="Отправляем…";
   fetch(window.SHOP.leadUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.name.value,phone:f.phone.value,comment:f.comment.value,site:f.site.value,items:items})})
   .then(function(r){if(!r.ok)throw 0;setCart({});draw();f.reset();m.textContent="Спасибо! Менеджер свяжется с вами в рабочее время."})
