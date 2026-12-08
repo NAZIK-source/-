@@ -90,3 +90,9 @@ document.addEventListener("click",function(ev){var i=ev.target.closest&&ev.targe
   var o=document.createElement("div");o.id="lb";o.innerHTML='<img src="'+i.src+'" alt="">';
   var x=function(){o.remove();document.removeEventListener("keydown",k)},k=function(e){if(e.key==="Escape")x()};
   o.onclick=x;document.addEventListener("keydown",k);document.body.appendChild(o)});
+
+(function(){var s=document.querySelector(".slider");if(!s)return;var sl=s.querySelectorAll(".slide"),d=s.querySelectorAll(".dots i"),n=0,t;
+function go(i){n=(i+sl.length)%sl.length;sl.forEach(function(x,k){x.classList.toggle("on",k===n)});d.forEach(function(x,k){x.classList.toggle("on",k===n)})}
+function run(){clearInterval(t);t=setInterval(function(){go(n+1)},5000)}
+s.querySelector(".prev").onclick=function(){go(n-1);run()};s.querySelector(".next").onclick=function(){go(n+1);run()};
+d.forEach(function(x,k){x.onclick=function(){go(k);run()}});s.onmouseenter=function(){clearInterval(t)};s.onmouseleave=run;run()})();

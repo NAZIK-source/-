@@ -334,8 +334,24 @@ def main():
     hits = [p for p in items if p["hit"] and p["rep"]][:8]
     sales = [p for p in items if p["old"] and p["rep"]][:12]
     names = ", ".join(g.lower() for g in groups)
+    slides = [(None, "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог")]
+    for g, c in tree.items():
+        gp = [p for v in c.values() for p in v]
+        cv = cover(gp)
+        if cv:
+            slides.append((cv["image"], g, f"{len(gp)} товаров в каталоге", f"/catalog/{slugify(g)}/", "Смотреть"))
+    if sales:
+        sv = cover(sales)
+        slides.append((sv["image"] if sv else None, "Скидки до 15%", "Выгодные предложения на сантехнику и мебель", "/sale/", "Все акции"))
+    sl = ""
+    for i, (im, t, d, href, btn) in enumerate(slides):
+        pic = f'<div class="sp"><img src="/{e(im)}" alt="{e(t)}"></div>' if im else ""
+        bg = '<img class="sbg" src="/images/bg-bathroom.jpg" alt="">' if im is None else ""
+        sl += f'<div class="slide{" on" if i == 0 else ""}{" nopic" if im is None else ""}">{bg}<div class="st"><h2>{e(t)}</h2><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div>{pic}</div>'
+    dots = "".join(f'<i{" class=on" if i == 0 else ""}></i>' for i in range(len(slides)))
+    slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
-          + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в каталоге.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
+          + header(groups) + f'{slider}'
           + f'<div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
     seen_v, sale_items = set(), []
     for p in items:
