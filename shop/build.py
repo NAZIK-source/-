@@ -69,7 +69,7 @@ def head(title, desc, path, extra=""):
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
-<link rel="canonical" href="{SITE_URL}{path}"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
+{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
 
 
 def header(groups):
@@ -196,7 +196,7 @@ def main():
             content = content.replace('<script src="/static/app.js"></script>', "<script>" + js + "</script>")
             content = content.replace("window.SHOP={", f'window.SHOP={{root:"{pre}",demo:1,')
             content = content.replace("[ВСТАВКА]", "")
-            if path == "/":  # главная публикуется как артефакт: он сам оборачивает страницу
+            if path == "/" and not os.getenv("PAGES"):  # главная публикуется как артефакт: он сам оборачивает страницу
                 title = re.search(r"<title>.*?</title>", content, re.S).group(0)
                 st = re.search(r"<style>.*?</style>", content, re.S).group(0)
                 body = content.split("<body>", 1)[1].rsplit("</body>", 1)[0]
