@@ -101,26 +101,33 @@ def group_variants(items):
     for p in items:
         p["vars"], p["rep"], p["vlabel"], p["vkind"], p["base"] = [p], True, "", "", p["name"]
         name, m = p["name"], None
-        if p["category"] == "Ванны":
+        if p["category"] in ("Ванны", "Душевые поддоны"):
             name = re.sub(r"\b([A-Z]+\d+)[-\d/]*", r"\1", name)
         m = SIZE_RE.search(name)
         if m:
             lab = re.sub(r"\s+", " ", m.group(0).strip()).replace("x", "×").replace("х", "×").replace("*", "×")
             p["vlabel"], p["vkind"] = lab if re.search(r"см|мм", lab) else lab + " см", "Размер"
             p["base"] = SIZE_RE.sub("", name, count=1).replace(" ,", ",").strip()
-        elif p["category"] == "Смесители":
+        elif p["category"] in ("Тумбы с раковиной", "Раковины") and re.search(r",\s*\d+\s*см", name):
+            mm = re.search(r",\s*(\d+)\s*см", name)
+            p["vlabel"], p["vkind"] = mm.group(1) + " см", "Размер"
+            p["base"] = (name[:mm.start()] + name[mm.end():]).strip()
+            p["vsort"] = int(mm.group(1))
+        elif p["category"] in ("Смесители", "Душевые стойки"):
             for c in COLORS:
-                mm = re.search(r",\s*" + c + r"\b", name)
+                mm = re.search(r",\s*" + c + r"(?:,\s*длинный излив)?", name)
                 if mm:
-                    p["vlabel"], p["vkind"] = c.capitalize(), "Цвет"
+                    p["vlabel"], p["vkind"] = mm.group(0).lstrip(", ").capitalize(), "Цвет"
+                    if re.search(r"-\d\d$", p["id"]):
+                        p["mcode"] = p["id"][:-3]
                     p["base"] = (name[:mm.start()] + name[mm.end():]).strip()
                     break
         if p["vkind"]:
-            g.setdefault((p["category"], p["brand"], p["base"], p["vkind"]), []).append(p)
+            g.setdefault((p["category"], p["brand"], p["base"], p["vkind"], p.get("mcode", "")), []).append(p)
     for v in g.values():
         if len(v) > 1:
             if v[0]["vkind"] == "Размер":
-                v.sort(key=lambda p: [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", p["vlabel"])])
+                v.sort(key=lambda p: [p["vsort"]] if "vsort" in p else None) if all("vsort" in p for p in v) else v.sort(key=lambda p: [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", p["vlabel"])])
             for p in v:
                 p["vars"] = v
                 p["rep"] = p is v[0]

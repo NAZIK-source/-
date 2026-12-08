@@ -85,3 +85,8 @@ document.addEventListener("click",function(ev){
 });
 
 document.addEventListener("mousemove",function(ev){var b=ev.target.closest&&ev.target.closest(".pimg");if(!b)return;var i=b.querySelector("img");if(!i)return;var r=b.getBoundingClientRect();i.style.transformOrigin=((ev.clientX-r.left)/r.width*100)+"% "+((ev.clientY-r.top)/r.height*100)+"%"});
+
+document.addEventListener("click",function(ev){var i=ev.target.closest&&ev.target.closest(".pimg img");if(!i)return;
+  var o=document.createElement("div");o.id="lb";o.innerHTML='<img src="'+i.src+'" alt="">';
+  var x=function(){o.remove();document.removeEventListener("keydown",k)},k=function(e){if(e.key==="Escape")x()};
+  o.onclick=x;document.addEventListener("keydown",k);document.body.appendChild(o)});
