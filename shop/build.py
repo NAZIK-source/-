@@ -88,6 +88,27 @@ def load():
     return items
 
 
+SIZE_RE = re.compile(r"\s*(\d+(?:[.,]\d+)?\s*[×xх*]\s*\d+(?:[.,]\d+)?(?:\s*[×xх*]\s*\d+(?:[.,]\d+)?)?)\s*(?:см|мм|cm|mm)?")
+
+
+def group_variants(items):
+    """Товары, отличающиеся только размером, объединяются: p["vars"] — все размеры, p["rep"] — показывать в каталоге."""
+    g = {}
+    for p in items:
+        m = SIZE_RE.search(p["name"])
+        p["vars"], p["rep"], p["size"], p["base"] = [p], True, "", p["name"]
+        if m:
+            p["size"] = re.sub(r"\s+", "", m.group(1)).replace("x", "×").replace("х", "×").replace("*", "×")
+            p["base"] = SIZE_RE.sub("", p["name"], count=1).replace(" ,", ",").strip()
+            g.setdefault((p["category"], p["brand"], p["base"]), []).append(p)
+    for v in g.values():
+        if len(v) > 1:
+            v.sort(key=lambda p: [float(x.replace(",", ".")) for x in p["size"].split("×")])
+            for p in v:
+                p["vars"] = v
+                p["rep"] = p is v[0]
+
+
 def head(title, desc, path, extra=""):
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -122,13 +143,18 @@ def badges(p):
 
 
 def card(p):
-    img = f'<img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
+    multi = len(p["vars"]) > 1
+    nm = p["base"] if multi else p["name"]
+    if multi:
+        pr = [x["price"] for x in p["vars"] if x["price"]]
+        p = dict(p, price=min(pr) if pr else 0, old=0 if len(pr) > 0 else 0)
+    img = f'<img loading="lazy" src="/{e(p["image"])}" alt="{e(nm)}">' if p["image"] else f'<span class="ph">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     st = "" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
             f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a>'
-            f'<a class="nm" href="{p["url"]}">{e(p["name"])}</a><div class="br">{e(p["brand"])} {st}</div>'
-            + (f'<div class="pr"><b>{money(p["price"])}</b>{old}</div><button class="add" data-add="{p["id"]}">В корзину</button></article>' if p["price"]
+            f'<a class="nm" href="{p["url"]}">{e(nm)}</a><div class="br">{e(p["brand"])} {st}</div>'
+            + (f'<div class="pr"><b>{"от " if multi else ""}{money(p["price"])}</b>{old}</div>' + (f'<a class="add" href="{p["url"]}">Выбрать размер</a></article>' if multi else f'<button class="add" data-add="{p["id"]}">В корзину</button></article>') if p["price"]
              else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
 
 
@@ -152,6 +178,13 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
 <div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
+
+
+def sizes_block(p):
+    if len(p["vars"]) < 2:
+        return ""
+    rows = "".join(f'<a class="sz{" on" if x is p else ""}" href="{x["url"]}"><b>{e(x["size"])} см</b><span>{money(x["price"]) if x["price"] else "по запросу"}</span></a>' for x in p["vars"])
+    return f'<h2>Размеры</h2><div class="szs">{rows}</div>'
 
 
 def product_page(p, groups, rel):
@@ -180,7 +213,7 @@ def product_page(p, groups, rel):
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
-<h2>Описание</h2><p>{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
+{sizes_block(p)}<h2>Описание</h2><p>{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
 <h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div>""" + footer())
 
 
@@ -189,6 +222,7 @@ def main():
     if DEMO:
         cnt = {}
         items = [p for p in items if cnt.__setitem__(p["category"], cnt.get(p["category"], 0) + 1) or cnt[p["category"]] <= int(os.getenv("DEMO_PER_CAT", "12"))]
+    group_variants(items)
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "static").mkdir(parents=True)
@@ -204,7 +238,8 @@ def main():
     for g in sorted({p["group"] for p in items}, key=lambda g: GROUP_ORDER.index(g) if g in GROUP_ORDER else 99):
         tree[g] = OrderedDict()
     for p in items:
-        tree[p["group"]].setdefault(p["category"], []).append(p)
+        if p["rep"]:
+            tree[p["group"]].setdefault(p["category"], []).append(p)
     groups = list(tree)
     urls = ["/"] + ["/cart/"]
 
@@ -254,7 +289,7 @@ def main():
             urls.append(path)
 
     for p in items:
-        rel = [x for x in tree[p["group"]][p["category"]] if x is not p][:4]
+        rel = [x for x in tree[p["group"]][p["category"]] if x is not p and x not in p["vars"]][:4]
         write(p["url"], product_page(p, groups, rel))
         urls.append(p["url"])
 
@@ -268,8 +303,8 @@ def main():
 
     tiles = "".join(tile(f"/catalog/{slugify(g)}/", g, sum(len(v) for v in c.values()), [p for v in c.values() for p in v], True) for g, c in tree.items())
     cat_tiles = "".join(tile(f"/catalog/{slugify(g)}/{slugify(cn)}/", cn, len(v), v) for g, c in tree.items() for cn, v in c.items())
-    hits = [p for p in items if p["hit"]][:8]
-    sales = [p for p in items if p["old"]][:12]
+    hits = [p for p in items if p["hit"] and p["rep"]][:8]
+    sales = [p for p in items if p["old"] and p["rep"]][:12]
     names = ", ".join(g.lower() for g in groups)
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
           + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в каталоге.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
@@ -282,7 +317,7 @@ def main():
     write("/search/", head(f"Поиск | {SHOP}", "Поиск по каталогу", "/search/", '<meta name="robots" content="noindex">') + header(groups)
           + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + footer())
 
-    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"]} for p in items]
+    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"]} for p in items if p["rep"]]
     (OUT / "products.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                      + "".join(f"<url><loc>{SITE_URL}{u}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
