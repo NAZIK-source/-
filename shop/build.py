@@ -154,7 +154,7 @@ def header(groups):
 def footer():
     return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
-<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
+<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
 <script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}"}}</script><script src="/static/app.js"></script></body></html>"""
 
 
@@ -254,7 +254,7 @@ def main():
     if not DEMO:
         for f in (ROOT / "static").iterdir():
             shutil.copy(f, OUT / "static" / f.name)
-    used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"}
+    used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"} | {f"images/slide-{i}.jpg" for i in range(1, 6)}
     (OUT / "images").mkdir()
     for im in used_imgs:
         shutil.copy(ROOT / im, OUT / im)
@@ -334,20 +334,17 @@ def main():
     hits = [p for p in items if p["hit"] and p["rep"]][:8]
     sales = [p for p in items if p["old"] and p["rep"]][:12]
     names = ", ".join(g.lower() for g in groups)
-    slides = [(None, "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог")]
-    for g, c in tree.items():
-        gp = [p for v in c.values() for p in v]
-        cv = cover(gp)
-        if cv:
-            slides.append((cv["image"], g, f"{len(gp)} товаров в каталоге", f"/catalog/{slugify(g)}/", "Смотреть"))
+    slides = [("images/slide-1.jpg", "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог"),
+              ("images/slide-2.jpg", "Мебель для ванной", "Тумбы с раковиной, зеркала с LED-подсветкой", "/catalog/mebel-dlya-vannoy/", "Смотреть"),
+              ("images/slide-3.jpg", "Ванны, унитазы, смесители", "Сантехника для дома и отелей", "/catalog/santehnika/", "Смотреть"),
+              ("images/slide-4.jpg", "Душевые и поддоны", "Душевые стойки, поддоны, аксессуары", "/catalog/santehnika/", "Смотреть"),
+              ("images/slide-5.jpg", "Бамбуковые панели и отделка", "Стеновые панели, 3D-панели, профили", "/catalog/bambukovye-paneli/", "Смотреть")]
     if sales:
-        sv = cover(sales)
-        slides.append((sv["image"] if sv else None, "Скидки до 15%", "Выгодные предложения на сантехнику и мебель", "/sale/", "Все акции"))
+        slides.append(("images/slide-1.jpg", "Скидки до 15%", "Выгодные предложения на сантехнику и мебель", "/sale/", "Все акции"))
     sl = ""
     for i, (im, t, d, href, btn) in enumerate(slides):
-        pic = f'<div class="sp"><img src="/{e(im)}" alt="{e(t)}"></div>' if im else ""
-        bg = '<img class="sbg" src="/images/bg-bathroom.jpg" alt="">' if im is None else ""
-        sl += f'<div class="slide{" on" if i == 0 else ""}{" nopic" if im is None else ""}">{bg}<div class="st"><h2>{e(t)}</h2><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div>{pic}</div>'
+        lazy = "" if i == 0 else 'loading="lazy"'
+        sl += f'<div class="slide{" on" if i == 0 else ""}"><img class="sbg" src="/{im}" alt="" {lazy}><div class="st"><h2>{e(t)}</h2><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div></div>'
     dots = "".join(f'<i{" class=on" if i == 0 else ""}></i>' for i in range(len(slides)))
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
