@@ -16,8 +16,8 @@ DEMO = os.getenv("DEMO") == "1"  # демо: относительные ссыл
 OUT = ROOT / ("dist-demo" if DEMO else "dist")
 SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
-PHONE = os.getenv("PHONE", "+7 700 123-45-67")
-WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77001234567")
+PHONE = os.getenv("PHONE", "+7 775 181 05 95")
+WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77751810595")
 SHOP = os.getenv("SHOP_NAME", "АкваДом")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
@@ -155,6 +155,7 @@ def footer():
     return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
 <div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
+<a class="wafab" href="{e(WHATSAPP)}" aria-label="Написать в WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.5c0 2.4.7 4.7 1.9 6.6L3 29l7.1-1.9c1.9 1 4 1.6 6.2 1.6h0c7 0 12.7-5.600 12.7-12.500S23 3 16 3zm0 22.800c-1.900 0-3.800-.5-5.400-1.500l-.4-.2-4.200 1.100 1.100-4.100-.3-.4c-1.100-1.700-1.700-3.700-1.700-5.700C5.100 9.600 10 4.900 16 4.900s10.900 4.700 10.900 10.600S22 25.800 16 25.800zm6-7.900c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.200-.2.300-.8 1-1 1.200-.2.200-.4.200-.7.100-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.200-.2-.3 0-.5.100-.7l.5-.5c.1-.2.2-.3.300-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.700-1-2.300-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400-.3.300-1.100 1.100-1.100 2.600s1.100 3 1.300 3.200c.2.200 2.200 3.300 5.300 4.600.7.300 1.300.5 1.800.7.700.2 1.400.2 2 .1.600-.1 1.900-.8 2.200-1.500.3-.7.300-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
 <script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}"}}</script><script src="/static/app.js"></script></body></html>"""
 
 
