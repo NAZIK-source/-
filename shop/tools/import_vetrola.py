@@ -97,7 +97,7 @@ def add(pid, group, cat, name, price, image, desc, specs, source_price, rate=Non
     pid = re.sub(r"[^A-Za-z0-9_-]+", "-", "".join(RU.get(c, c) for c in pid.lower() if True)).strip("-").upper()
     assert pid not in used_ids, pid
     used_ids.add(pid)
-    rows.append([pid, group, cat, BRAND, name, int(price), "", 0, image, desc, ";".join(f"{k}:{v}" for k, v in specs), source_price])
+    rows.append([pid, group, cat, BRAND, name, int(price), "", "", image, desc, ";".join(f"{k}:{v}" for k, v in specs), source_price])
 
 
 def kzt(usd, rate, markup):

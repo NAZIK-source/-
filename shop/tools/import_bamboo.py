@@ -17,7 +17,7 @@ skipped = []
 
 
 def row(pid, group, cat, name, price, image, desc, specs):
-    out.append([pid, group, cat, "", name, price if price else "", "", 0, image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸" if price else "нет цены в прайсе"])
+    out.append([pid, group, cat, "", name, price if price else "", "", "", image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸" if price else "нет цены в прайсе"])
 
 
 def nearest(imgs, y, col=None):

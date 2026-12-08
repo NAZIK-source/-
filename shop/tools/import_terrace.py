@@ -69,7 +69,7 @@ def main(pdf):
                 specs.append(("Цена за погонный метр", "500 ₸"))
             title = " ".join(x for x in [name, size] if x) + (f", {color}" if color else "")
             desc = f"{name}" + (f" {size}" if size else "") + (f", цвет: {color}" if color else "") + ". Цена за штуку." + (" Фото ориентировочное, цвет уточняйте у менеджера." if color and image else "")
-            out.append([f"TER-{n:02d}" + (f"-{tr(color)}" if color else ""), group, cat, "", title, price, "", 0, image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸ за шт."])
+            out.append([f"TER-{n:02d}" + (f"-{tr(color)}" if color else ""), group, cat, "", title, price, "", "", image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸ за шт."])
     cat_csv = SHOP / "catalog.csv"
     with open(cat_csv, encoding="utf-8-sig", newline="") as f:
         old = [r for r in csv.reader(f)][1:]

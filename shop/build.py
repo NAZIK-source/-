@@ -65,7 +65,7 @@ def load():
                 url=f"/product/{slug}/",
                 price=with_markup(row["price"]) if row.get("price") else 0,
                 old=with_markup(row["old_price"]) if row.get("old_price") else 0,
-                stock=int(row.get("stock") or 0),
+                stock=int(row["stock"]) if row.get("stock") else None,
                 specs=[tuple(x.split(":", 1)) for x in row.get("specs", "").split(";") if ":" in x],
             )
             items.append(row)
@@ -99,8 +99,8 @@ def footer():
 def card(p):
     img = f'<img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
-    st = '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
-    return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"]}" data-c="{e(p["category"])}" '
+    st = "" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
+    return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
             f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}</a>'
             f'<a class="nm" href="{p["url"]}">{e(p["name"])}</a><div class="br">{e(p["brand"])} {st}</div>'
             + (f'<div class="pr"><b>{money(p["price"])}</b>{old}</div><button class="add" data-add="{p["id"]}">В корзину</button></article>' if p["price"]
@@ -123,7 +123,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 <div class="layout"><aside class="filters"><div class="side">{side}</div>
 <details open><summary>Цена, {CUR}</summary><div class="rng"><input id="pmin" type="number" min="0" placeholder="от"><input id="pmax" type="number" min="0" placeholder="до {pmax}"></div></details>
 <details open><summary>Бренд</summary><div class="brands">{bl}</div></details>
-<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label><button id="reset" class="ghost">Сбросить</button></aside>
+{'<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label>' if any(p["stock"] is not None for p in items) else '<input id="instock" type="checkbox" hidden>'}<button id="reset" class="ghost">Сбросить</button></aside>
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
 <div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
@@ -141,6 +141,8 @@ def product_page(p, groups, rel):
           "brand": {"@type": "Brand", "name": p["brand"]}, "category": p["category"],
           "offers": {"@type": "Offer", "priceCurrency": "KZT", "price": p["price"], "url": SITE_URL + p["url"],
                      "availability": "https://schema.org/InStock" if p["stock"] else "https://schema.org/PreOrder"}}
+    if p["stock"] is None:
+        del ld["offers"]["availability"]
     if not p["price"]:
         del ld["offers"]
     if p["image"]:
@@ -150,7 +152,7 @@ def product_page(p, groups, rel):
             + header(groups) + crumbs([(p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], None)])
             + f"""<div class="pdp"><div class="pimg">{img}</div><div><h1>{e(p["name"])}</h1>
 <p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
-<p>{'<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
+<p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
 <h2>Описание</h2><p>{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
@@ -254,7 +256,7 @@ def main():
                     hot.append(ok[k * 3])
     names = ", ".join(g.lower() for g in groups)
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
-          + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в наличии и под заказ.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
+          + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в каталоге.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
           + f'<div id="cats" class="tiles">{tiles}</div><h2>{feat_title}</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
           + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
