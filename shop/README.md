@@ -14,4 +14,6 @@
 Нужны `poppler-utils` (pdftotext, pdfimages, pdftohtml) и Pillow. Цены в $ пересчитываются: `usd × rate × markup` (курс и наценку задаёт владелец).
 Файлы ищутся по имени: «ванн», «унитаз», «мебел», «зеркал», «смесител».
 
+Бамбуковые панели: `python tools/import_bamboo.py <прайс.pdf>` (добавляет строки в `catalog.csv`, цены уже в ₸).
+
 `catalog_demo.csv` — прежние демо-данные (`make_demo.py`).
