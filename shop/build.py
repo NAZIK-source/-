@@ -224,11 +224,31 @@ def main():
         write(p["url"], product_page(p, groups, rel))
         urls.append(p["url"])
 
-    tiles = "".join(f'<a class="tile" href="/catalog/{slugify(g)}/"><span>{ICONS.get(g, "📦")}</span><b>{e(g)}</b><small>{sum(len(v) for v in c.values())} товаров</small></a>' for g, c in tree.items())
+    def cover(prods):
+        return next((x for x in prods if x["image"]), None)
+
+    def tile(href, title, count, prods, big=False):
+        c = cover(prods)
+        pic = f'<img loading="lazy" src="/{e(c["image"])}" alt="{e(title)}">' if c else f'<span class="ph">{ICONS.get(prods[0]["group"], "📦")}</span>'
+        return f'<a class="tile{" big" if big else ""}" href="{href}"><span class="tp">{pic}</span><b>{e(title)}</b><small>{count} товаров</small></a>'
+
+    tiles = "".join(tile(f"/catalog/{slugify(g)}/", g, sum(len(v) for v in c.values()), [p for v in c.values() for p in v], True) for g, c in tree.items())
+    cat_tiles = "".join(tile(f"/catalog/{slugify(g)}/{slugify(cn)}/", cn, len(v), v) for g, c in tree.items() for cn, v in c.items())
     hot = [p for p in items if p["old"]][:8]
-    write("/", head(f"{SHOP} — сантехника, террасные доски, бамбуковые и фасадные панели в {CITY}", f"Сантехника, террасные доски, бамбуковые панели, фасадные панели и комплектующие. {len(items)}+ товаров, доставка по Казахстану.", "/")
-          + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>Унитазы, ванны, смесители, террасные доски, бамбуковые и фасадные панели — {len(items)}+ позиций в наличии и под заказ.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
-          + f'<div id="cats" class="tiles">{tiles}</div><h2>Акции</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
+    if hot:
+        feat_title = "Акции"
+    else:  # без акций: по одному товару с фото и ценой из разных категорий
+        feat_title, pool = "Популярные товары", [v for c in tree.values() for v in c.values()]
+        hot = []
+        for k in range(2):
+            for v in pool:
+                ok = [x for x in v if x["image"] and x["price"]]
+                if len(ok) > k * 3 and len(hot) < 8:
+                    hot.append(ok[k * 3])
+    names = ", ".join(g.lower() for g in groups)
+    write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
+          + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в наличии и под заказ.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
+          + f'<div id="cats" class="tiles">{tiles}</div><h2>Категории</h2><div class="tiles small">{cat_tiles}</div><h2>{feat_title}</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
           + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
 <input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>
