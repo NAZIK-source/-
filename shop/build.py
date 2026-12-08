@@ -18,7 +18,7 @@ SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
 PHONE = os.getenv("PHONE", "+7 775 181 05 95")
 WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77751810595")
-SHOP = os.getenv("SHOP_NAME", "АкваДом")
+SHOP = os.getenv("SHOP_NAME", "AquaPrice")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
 MARKUP = float(os.getenv("MARKUP", "1.3"))  # общая наценка на все цены из catalog.csv (1.3 = +30%)
@@ -137,14 +137,14 @@ def head(title, desc, path, extra=""):
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
-{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
+{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230b1b2e'/%3E%3Cpath d='M20 7C20 7 10 18 10 25a10 10 0 0 0 20 0C30 18 20 7 20 7Z' fill='none' stroke='%23c9a24b' stroke-width='2.4'/%3E%3C/svg%3E"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
 
 
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
     nav += f'<a class="salelink" href="/sale/">Акции</a>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
-<a class="logo" href="/">{e(SHOP)}<small>{e(CITY)}</small></a>
+<a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
 <a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a>
 <a class="cartlink" href="/cart/">Корзина <b id="cc">0</b></a></div>

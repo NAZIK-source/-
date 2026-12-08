@@ -54,3 +54,4 @@ footer{background:var(--panel);margin-top:24px}
 .slide::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#04204ccc 0,#04204c66 45%,#0000 75%)}.slide .st{max-width:50%}.slide .sbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.slider{height:460px}@media(max-width:800px){.slider{height:340px}.slide .st{max-width:100%;text-align:left}.slide p{display:block;font-size:.95rem}}
 .slide::before{z-index:1}.slide .st{z-index:2;text-shadow:0 2px 12px #0008}
 .wafab{position:fixed;right:18px;bottom:18px;z-index:50;width:56px;height:56px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px #0005;transition:transform .2s}.wafab:hover{transform:scale(1.1)}
+.logo{color:var(--fg)}.logo .lg{display:block}.logo small{margin-top:2px}
