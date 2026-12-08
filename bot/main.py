@@ -33,7 +33,7 @@ SKIP = "Пропустить"
 WORK_HOURS = "Пн–Пт 9:00–17:00"
 
 GREETING = (
-    "Здравствуйте! Это КТ ТРОН Казахстан — официальный дистрибьютор завода в Алматы. "
+    "Здравствуйте! Это АкваДом — сантехника и отделочные материалы в Алматы. "
     "Чем помочь?"
 )
 
@@ -69,7 +69,7 @@ async def start(m: Message, state: FSMContext):
     await state.clear()
     await m.answer(GREETING, reply_markup=MENU)
     if config.SITE_URL:
-        await m.answer("Наш сайт:", reply_markup=link("Открыть kttron.kz", config.SITE_URL))
+        await m.answer("Наш сайт:", reply_markup=link("Открыть сайт", config.SITE_URL))
 
 
 @router.message(Command("cancel"))

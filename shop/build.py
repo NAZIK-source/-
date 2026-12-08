@@ -14,11 +14,11 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 DEMO = os.getenv("DEMO") == "1"  # демо: относительные ссылки, маленький набор, всё инлайн
 OUT = ROOT / ("dist-demo" if DEMO else "dist")
-SITE_URL = os.getenv("SITE_URL", "https://kttron.kz").rstrip("/")
+SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
 PHONE = os.getenv("PHONE", "+7 700 123-45-67")
 WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77001234567")
-SHOP = os.getenv("SHOP_NAME", "КТ ТРОН")
+SHOP = os.getenv("SHOP_NAME", "АкваДом")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
 ICONS = {"Сантехника": "🚽", "Мебель для ванной": "🪞", "Террасные доски": "🪵", "Бамбуковые панели": "🎋", "Фасадные панели": "🏠", "Комплектующие": "🔩"}
