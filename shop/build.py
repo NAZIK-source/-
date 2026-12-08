@@ -21,6 +21,13 @@ WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77001234567")
 SHOP = os.getenv("SHOP_NAME", "АкваДом")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
+MARKUP = float(os.getenv("MARKUP", "1.3"))  # общая наценка на все цены из catalog.csv (1.3 = +30%)
+
+
+def with_markup(v):
+    v = float(v) * MARKUP
+    return int(v + 0.5) if v < 100 else int(v / 10 + 0.5) * 10
+
 ICONS = {"Сантехника": "🚽", "Мебель для ванной": "🪞", "Террасные доски": "🪵", "Бамбуковые панели": "🎋", "Фасадные панели": "🏠", "Комплектующие": "🔩"}
 CAT_ICONS = {"Тумбы с раковиной": "🗄️", "Зеркала": "🪞", "Раковины": "🚿", "Душевые поддоны": "🚿", "Душевые стойки": "🚿", "Унитазы": "🚽", "Ванны": "🛁", "Смесители": "🚰", "Раковины и умывальники": "🚿", "Душевые": "🚿"}
 GROUP_ORDER = list(ICONS)
@@ -56,8 +63,8 @@ def load():
             row.update(
                 slug=slug,
                 url=f"/product/{slug}/",
-                price=int(float(row["price"])) if row.get("price") else 0,
-                old=int(float(row["old_price"])) if row.get("old_price") else 0,
+                price=with_markup(row["price"]) if row.get("price") else 0,
+                old=with_markup(row["old_price"]) if row.get("old_price") else 0,
                 stock=int(row.get("stock") or 0),
                 specs=[tuple(x.split(":", 1)) for x in row.get("specs", "").split(";") if ":" in x],
             )

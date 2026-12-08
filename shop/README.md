@@ -11,7 +11,7 @@
 
 ## Импорт прайсов (PDF)
 `python tools/import_vetrola.py <папка_с_PDF> --rate 500 --markup 1.0`
-Нужны `poppler-utils` (pdftotext, pdfimages, pdftohtml) и Pillow. Цены в $ пересчитываются: `usd × rate × markup` (курс и наценку задаёт владелец).
+Нужны `poppler-utils` (pdftotext, pdfimages, pdftohtml) и Pillow. Цены в $ пересчитываются по курсу (`--rate 470`). Общая наценка +30% на все цены включается при сборке сайта: `MARKUP=1.3` (по умолчанию в `build.py`), в `catalog.csv` лежат цены без наценки.
 Файлы ищутся по имени: «ванн», «унитаз», «мебел», «зеркал», «смесител».
 
 Бамбуковые панели: `python tools/import_bamboo.py <прайс.pdf>` (добавляет строки в `catalog.csv`, цены уже в ₸).

@@ -285,8 +285,8 @@ def faucets(pdf, rate, mk):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--rate", type=float, default=500, help="курс ₸ за 1 $")
-    ap.add_argument("--markup", type=float, default=1.0, help="коэффициент наценки (1.0 = без наценки)")
+    ap.add_argument("--rate", type=float, default=470, help="курс ₸ за 1 $")
+    ap.add_argument("--markup", type=float, default=1.0, help="наценка здесь не нужна (1.0): общая наценка на все товары задаётся при сборке сайта, MARKUP в build.py")
     a = ap.parse_args()
     d = Path(a.folder)
     baths(find(d, "ванн"))
