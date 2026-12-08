@@ -1,4 +1,5 @@
 import asyncio
+import os
 import hmac
 import logging
 
@@ -205,11 +206,19 @@ async def notify(request: web.Request) -> web.Response:
 
 
 _hits: dict[str, list[float]] = {}
-CORS = {"Access-Control-Allow-Origin": config.SITE_URL or "*", "Access-Control-Allow-Headers": "Content-Type"}
+ORIGINS = {o.strip().rstrip("/") for o in ((config.SITE_URL or "") + "," + os.getenv("SITE_ORIGINS", "")).split(",") if o.strip()}
+
+
+def cors(request: web.Request) -> dict:
+    """CORS только для своих адресов сайта (SITE_URL и SITE_ORIGINS через запятую); без них разрешено всем."""
+    origin = request.headers.get("Origin", "")
+    ok = (origin in ORIGINS) if ORIGINS else True
+    return {"Access-Control-Allow-Origin": origin if ok and origin else (next(iter(ORIGINS), "*")),
+            "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin"}
 
 
 async def lead_options(request: web.Request) -> web.Response:
-    return web.Response(headers=CORS)
+    return web.Response(headers=cors(request))
 
 
 async def lead(request: web.Request) -> web.Response:
@@ -220,7 +229,7 @@ async def lead(request: web.Request) -> web.Response:
     now = time.time()
     hits = [t for t in _hits.get(ip, []) if now - t < 600]
     if len(hits) >= 5:
-        return web.Response(status=429, headers=CORS)
+        return web.Response(status=429, headers=cors(request))
     _hits[ip] = hits + [now]
     try:
         d = await request.json()
@@ -229,9 +238,9 @@ async def lead(request: web.Request) -> web.Response:
         if not name or len(phone) < 6 or not isinstance(items, list):
             raise ValueError
     except Exception:
-        return web.Response(status=400, headers=CORS)
+        return web.Response(status=400, headers=cors(request))
     if d.get("site"):  # honeypot: боты заполняют скрытое поле
-        return web.json_response({"ok": True}, headers=CORS)
+        return web.json_response({"ok": True}, headers=cors(request))
     total = 0
     lines = []
     for it in items[:50]:
@@ -249,7 +258,7 @@ async def lead(request: web.Request) -> web.Response:
         + f"\n\nИтого: {total:,} ₸".replace(",", " ")
     )
     await request.app["bot"].send_message(config.ADMIN_CHAT_ID, text[:4000])
-    return web.json_response({"ok": True}, headers=CORS)
+    return web.json_response({"ok": True}, headers=cors(request))
 
 
 async def main():

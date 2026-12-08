@@ -2,6 +2,7 @@
 Запуск: python build.py   Предпросмотр: python -m http.server -d dist 8000
 Настройки через переменные окружения: SITE_URL, LEAD_URL, PHONE, WHATSAPP, SHOP_NAME, CITY
 """
+import i18n
 import csv
 import html
 import json
@@ -13,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 DEMO = os.getenv("DEMO") == "1"  # демо: относительные ссылки, маленький набор, всё инлайн
-OUT = ROOT / ("dist-demo" if DEMO else "dist")
+OUT = Path(os.environ["OUT_DIR"]) if os.getenv("OUT_DIR") else ROOT / ("dist-demo" if DEMO else "dist")
 SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
 PHONE = os.getenv("PHONE", "+7 775 181 05 95")
@@ -147,6 +148,7 @@ def header(groups):
 <a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
 <a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a>
+<a class="hl" href="/favorites/" title="Избранное">♡<b id="fc">0</b></a><a class="hl" href="/compare/" title="Сравнение">⇄<b id="pc">0</b></a><button class="lang" id="lang" type="button" title="Тіл / Язык">ҚАЗ</button>
 <a class="cartlink" href="/cart/">Корзина <b id="cc">0</b></a></div>
 <nav class="wrap cats">{nav}</nav></header><main class="wrap">"""
 
@@ -154,9 +156,10 @@ def header(groups):
 def footer():
     return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
+<div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}</div>
 <div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
 <a class="wafab" href="{e(WHATSAPP)}" aria-label="Написать в WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.5c0 2.4.7 4.7 1.9 6.6L3 29l7.1-1.9c1.9 1 4 1.6 6.2 1.6h0c7 0 12.7-5.600 12.7-12.500S23 3 16 3zm0 22.800c-1.900 0-3.800-.5-5.400-1.500l-.4-.2-4.200 1.100 1.100-4.100-.3-.4c-1.100-1.700-1.700-3.700-1.700-5.700C5.100 9.600 10 4.900 16 4.900s10.900 4.700 10.900 10.600S22 25.800 16 25.800zm6-7.900c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.200-.2.300-.8 1-1 1.200-.2.200-.4.200-.7.100-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.200-.2-.3 0-.5.100-.7l.5-.5c.1-.2.2-.3.300-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.700-1-2.300-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400-.3.300-1.100 1.100-1.100 2.600s1.100 3 1.300 3.200c.2.200 2.200 3.300 5.300 4.600.7.300 1.300.5 1.800.7.700.2 1.400.2 2 .1.600-.1 1.900-.8 2.200-1.500.3-.7.300-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
-<script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}"}}</script><script src="/static/app.js"></script></body></html>"""
+<script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}",wa:{json.dumps(WHATSAPP)}}}</script><script src="/static/app.js"></script></body></html>"""
 
 
 def badges(p):
@@ -178,7 +181,7 @@ def card(p):
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     st = "" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
-            f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a>'
+            f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a><span class="acts"><button class="fv" data-fav="{p["id"]}" title="В избранное" aria-label="В избранное">♡</button><button class="cp" data-cmp="{p["id"]}" title="Сравнить" aria-label="Сравнить">⇄</button></span>'
             f'<a class="nm" href="{p["url"]}">{e(nm)}</a><div class="br">{e(p["brand"])} {st}</div>'
             + (f'<div class="pr"><b>{"от " if multi else ""}{money(p["price"])}</b>{old}</div>' + (f'<a class="add" href="{p["url"]}">Выбрать {"цвет" if p["vkind"] == "Цвет" else "размер"}</a></article>' if multi else f'<button class="add" data-add="{p["id"]}">В корзину</button></article>') if p["price"]
              else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
@@ -206,6 +209,36 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 {"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
 
 
+CROSS = {"Ванны": ["Смесители", "Душевые стойки"], "Душевые поддоны": ["Душевые стойки", "Смесители"], "Унитазы": ["Раковины", "Ванны"],
+         "Раковины": ["Смесители", "Тумбы с раковиной"], "Тумбы с раковиной": ["Зеркала", "Смесители", "Раковины"], "Зеркала": ["Тумбы с раковиной", "Смесители"],
+         "Смесители": ["Раковины", "Тумбы с раковиной", "Ванны"], "Душевые стойки": ["Душевые поддоны", "Ванны"],
+         "Террасная доска": ["Лаги, балясины, рейки", "Крепёж и аксессуары"], "Вагонка": ["Крепёж и аксессуары", "Клей"],
+         "Лаги, балясины, рейки": ["Террасная доска", "Крепёж и аксессуары"], "Заборная доска": ["Лаги, балясины, рейки", "Крепёж и аксессуары"],
+         "Стеновые панели (листы)": ["Профили для панелей", "Клей", "Уголки и перила"], "Реечные панели": ["Профили для панелей", "Клей"],
+         "3D-панели": ["Клей", "Профили для панелей"], "Гибкий камень": ["Клей"], "Декоративные панели": ["Клей", "Профили для панелей"]}
+
+
+def cross_sell(p, items):
+    """До 4 сопутствующих товаров из связанных категорий (по кругу), того же бренда в приоритете."""
+    pools = []
+    cats = CROSS.get(p["category"], [])
+    if p["category"] == "Смесители":
+        n = p["name"].lower()
+        cats = ["Ванны", "Душевые стойки", "Душевые поддоны"] if "для ванны" in n else ["Раковины", "Тумбы с раковиной", "Зеркала"] if "умывальник" in n else ["Раковины"] if "кухонн" in n else ["Душевые стойки", "Ванны"]
+    for c in cats:
+        pool = [x for x in items if x["category"] == c and x["rep"]]
+        pool.sort(key=lambda x: (x["brand"] != p["brand"], x["id"]))
+        if pool:
+            pools.append(pool)
+    out, i = [], 0
+    while len(out) < 4 and any(pools):
+        pl = pools[i % len(pools)]
+        if pl:
+            out.append(pl.pop(0))
+        i += 1
+    return out
+
+
 def sizes_block(p):
     if len(p["vars"]) < 2:
         return ""
@@ -213,7 +246,7 @@ def sizes_block(p):
     return f'<h2>{"Цвета" if p["vkind"] == "Цвет" else "Размеры"}</h2><div class="szs" data-kind="{e(p["vkind"])}">{rows}</div>'
 
 
-def product_page(p, groups, rel):
+def product_page(p, groups, rel, cross=()):
     gs = slugify(p["group"])
     cs = f"{gs}/{slugify(p['category'])}"
     img = f'<img src="/{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph big">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
@@ -238,8 +271,10 @@ def product_page(p, groups, rel):
 <p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
+<div class="pacts"><button class="ghost" data-fav="{p["id"]}" type="button">♡ В избранное</button><button class="ghost" data-cmp="{p["id"]}" type="button">⇄ Сравнить</button>{f'<button class="ghost" id="oc" data-oc type="button" data-name="{e(p["name"])}" data-price="{p["price"]}">Заказать в 1 клик</button>' if p["price"] else ""}</div>
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
 {sizes_block(p)}<h2>Описание</h2><p id="pdesc">{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
+{f'<h2>С этим покупают</h2><div class="grid">{"".join(card(x) for x in cross)}</div>' if cross else ""}
 <h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div>""" + footer())
 
 
@@ -319,7 +354,7 @@ def main():
 
     for p in items:
         rel = [x for x in tree[p["group"]][p["category"]] if x is not p and x not in p["vars"]][:4]
-        write(p["url"], product_page(p, groups, rel))
+        write(p["url"], product_page(p, groups, rel, cross_sell(p, items)))
         urls.append(p["url"])
 
     def cover(prods):
@@ -359,16 +394,37 @@ def main():
     write("/sale/", listing_page(f"Акции и скидки — {SHOP}", "Акции и скидки", f"Товары со скидками в каталоге {SHOP}.", "/sale/", groups, sale_items,
                                  [("Все акции", "/sale/", len(sale_items), True)], [("Акции", None)]))
     urls.append("/sale/")
+    for sl, title, blocks in i18n.PAGES:
+        body = ""
+        for kind, v in blocks:
+            if kind == "h2":
+                body += f"<h2>{e(v)}</h2>"
+            elif kind == "p":
+                body += f"<p>{e(v)}</p>"
+            else:
+                body += "<ul>" + "".join(f"<li>{e(x.format(phone=PHONE, city=CITY))}</li>" for x in v) + "</ul>"
+        if sl == "contacts":
+            body += f'<p><a class="btn" href="{e(WHATSAPP)}">Написать в WhatsApp</a></p>'
+        path = f"/{sl}/"
+        write(path, head(f"{title} — {SHOP}", f"{title}. {SHOP}, {CITY}.", path) + header(groups) + crumbs([(title, None)])
+              + f'<article class="page"><h1>{e(title)}</h1>{body}</article>' + footer())
+        urls.append(path)
+    write("/favorites/", head(f"Избранное | {SHOP}", "Избранные товары", "/favorites/", '<meta name="robots" content="noindex">') + header(groups)
+          + '<h1>Избранное</h1><div id="favgrid" class="grid"></div>' + footer())
+    write("/compare/", head(f"Сравнение товаров | {SHOP}", "Сравнение товаров", "/compare/", '<meta name="robots" content="noindex">') + header(groups)
+          + '<h1>Сравнение товаров</h1><p class="mut">Можно сравнить до 4 товаров.</p><div id="cmp" class="cmpwrap"></div>' + footer())
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
-          + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
+          + """<h1>Корзина</h1><div id="cart"></div><a id="waorder" class="btn wab" href="#" hidden>Заказать в WhatsApp</a><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
 <input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>
 <textarea name="comment" placeholder="Комментарий, город, адрес доставки"></textarea><input name="site" class="hp" tabindex="-1" autocomplete="off">
 <button class="btn" type="submit">Отправить заявку</button><p id="msg"></p></form>""" + footer())
     write("/search/", head(f"Поиск | {SHOP}", "Поиск по каталогу", "/search/", '<meta name="robots" content="noindex">') + header(groups)
           + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + footer())
 
-    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"]} for p in items if p["rep"]]
+    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"], "r": 1 if p["rep"] else 0, "vl": p["vlabel"], "sp": [list(x) for x in p["specs"]]} for p in items]
     (OUT / "products.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    kz = dict(i18n.KZ)
+    (OUT / "i18n-kz.json").write_text(json.dumps({"d": kz, "r": i18n.KZ_RE}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                      + "".join(f"<url><loc>{SITE_URL}{u}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nDisallow: /cart/\nDisallow: /search/\nSitemap: {SITE_URL}/sitemap.xml\n")

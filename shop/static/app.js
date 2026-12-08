@@ -22,7 +22,7 @@ document.addEventListener("click",function(ev){
 var DB=null;function db(){return DB||(DB=fetch(R+"products.json").then(function(r){return r.json()}))}
 /* поиск */
 function find(q,lim){q=q.toLowerCase().split(/\s+/).filter(Boolean);
- return db().then(function(a){var r=a.filter(function(p){var s=(p.n+" "+p.b+" "+p.c).toLowerCase();return q.every(function(w){return s.indexOf(w)>-1})});return lim?r.slice(0,lim):r})}
+ return db().then(function(a){var r=a.filter(function(p){if(!p.r)return false;var s=(p.n+" "+p.b+" "+p.c).toLowerCase();return q.every(function(w){return s.indexOf(w)>-1})});return lim?r.slice(0,lim):r})}
 var qi=$("#q"),sr=$("#sres"),tm;
 if(qi){qi.addEventListener("input",function(){clearTimeout(tm);var v=qi.value.trim();
  if(v.length<2){sr.style.display="none";return}
@@ -75,7 +75,7 @@ document.addEventListener("click",function(ev){
   $(".pdp h1").textContent=d.name;$(".pdp .sku").textContent="Артикул: "+d.id;
   var f=function(n){return Number(n).toLocaleString("ru-RU").replace(/\u00a0/g," ")+" ₸"};
   var pr=$(".pdp .price");if(pr&&+d.price)pr.innerHTML="<b>"+f(d.price)+"</b>"+(+d.old?"<s>"+f(d.old)+"</s>":"");
-  var b=$(".pdp .add.big[data-add]");if(b)b.dataset.add=d.id;
+  var b=$(".pdp .add.big[data-add]");if(b)b.dataset.add=d.id;document.querySelectorAll(".pacts [data-fav],.pacts [data-cmp]").forEach(function(x){if(x.dataset.fav!==undefined)x.dataset.fav=d.id;else x.dataset.cmp=d.id});var oc=$("#oc");if(oc){oc.dataset.name=d.name;oc.dataset.price=d.price}if(window.__paint)window.__paint();
   var im=$(".pimg img");if(im&&d.img){im.src=(im.getAttribute("src").replace(/images\/[^\/]+$/,"")||"/")+"images/"+d.img.split("/").pop();im.alt=d.name}
   var pd=$("#pdesc");if(pd)pd.textContent=d.desc;
   document.querySelectorAll(".specs tr").forEach(function(r){if(r.firstChild.textContent===a.parentNode.dataset.kind)r.lastChild.textContent=d.label});
@@ -96,3 +96,77 @@ function go(i){n=(i+sl.length)%sl.length;sl.forEach(function(x,k){x.classList.to
 function run(){clearInterval(t);t=setInterval(function(){go(n+1)},5000)}
 s.querySelector(".prev").onclick=function(){go(n-1);run()};s.querySelector(".next").onclick=function(){go(n+1);run()};
 d.forEach(function(x,k){x.onclick=function(){go(k);run()}});s.onmouseenter=function(){clearInterval(t)};s.onmouseleave=run;run()})();
+
+/* избранное, сравнение, быстрый заказ, заказ в WhatsApp, язык */
+(function(){
+var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
+var SH=window.SHOP||{},R=SH.root||"/",IDX=SH.demo?"index.html":"",CUR=SH.cur||"₸";
+function IMG(u){return SH.root?R+u.slice(1):u}function U(u){return SH.root?R+u.slice(1)+IDX:u}
+function money(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" "+CUR}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function get(k){try{return JSON.parse(localStorage.getItem(k)||"[]")}catch(e){return[]}}
+function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}paint()}
+var DB=null;function db(){return DB||(DB=fetch(R+"products.json").then(function(r){return r.json()}))}
+function paint(){var f=get("fav"),c=get("cmp"),a=$("#fc"),b=$("#pc");if(a)a.textContent=f.length;if(b)b.textContent=c.length;
+ $$("[data-fav]").forEach(function(x){var on=f.indexOf(x.dataset.fav)>-1;x.classList.toggle("on",on);x.textContent=x.classList.contains("fv")?(on?"♥":"♡"):(on?"♥ В избранном":"♡ В избранное")});
+ $$("[data-cmp]:not(.cmprm)").forEach(function(x){var on=c.indexOf(x.dataset.cmp)>-1;x.classList.toggle("on",on);x.textContent=x.classList.contains("cp")?"⇄":(on?"⇄ В сравнении":"⇄ Сравнить")})}
+window.__paint=paint;paint();
+document.addEventListener("click",function(ev){
+ var t=ev.target.closest&&ev.target.closest("[data-fav],[data-cmp],[data-oc],[data-close],#waorder,#lang");if(!t)return;
+ if(t.dataset.fav!==undefined){var f=get("fav"),i=f.indexOf(t.dataset.fav);i>-1?f.splice(i,1):f.push(t.dataset.fav);put("fav",f);if($("#favgrid"))favPage()}
+ else if(t.dataset.cmp!==undefined){var c=get("cmp"),j=c.indexOf(t.dataset.cmp);if(j>-1)c.splice(j,1);else{c.push(t.dataset.cmp);if(c.length>4)c.shift()}put("cmp",c);if($("#cmp"))cmpPage()}
+ else if(t.dataset.oc!==undefined)oneClick(t);
+ else if(t.dataset.close!==undefined){var m=$("#ocm");if(m)m.remove()}
+ else if(t.id==="waorder"){ev.preventDefault();waOrder()}
+ else if(t.id==="lang"){try{localStorage.setItem("lang",L==="kz"?"ru":"kz")}catch(e){}location.reload()}
+});
+/* страницы */
+function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(IMG(p.im))+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><span class="acts"><button class="fv" data-fav="'+p.i+'">♡</button><button class="cp" data-cmp="'+p.i+'">⇄</button></span><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b'+(p.p?'':' class="ask"')+'>'+(p.p?money(p.p):"Цена по запросу")+'</b></div>'+(p.p?'<button class="add" data-add="'+p.i+'">В корзину</button>':'<a class="add" href="'+U(p.u)+'">Подробнее</a>')+'</article>'}
+function favPage(){db().then(function(all){var m={};all.forEach(function(p){m[p.i]=p});var f=get("fav").filter(function(i){return m[i]});
+ $("#favgrid").innerHTML=f.length?f.map(function(i){return tile(m[i])}).join(""):'<p>Избранное пусто. Нажмите ♡ на карточке товара.</p>';paint();tr(document.body)})}
+function cmpPage(){db().then(function(all){var m={};all.forEach(function(p){m[p.i]=p});var c=get("cmp").filter(function(i){return m[i]}),el=$("#cmp");
+ if(!c.length){el.innerHTML='<p>Сравнение пусто. Нажмите «Сравнить» на карточке товара.</p>';tr(el);return}
+ var keys=[];c.forEach(function(i){m[i].sp.forEach(function(s){if(keys.indexOf(s[0])<0)keys.push(s[0])})});
+ var h='<table class="cmpt"><tr><th></th>'+c.map(function(i){var p=m[i];return'<td><a href="'+U(p.u)+'">'+(p.im?'<img src="'+esc(IMG(p.im))+'" alt="">':'')+'<span>'+esc(p.n)+'</span></a><button class="ghost cmprm" data-cmp="'+i+'">× Убрать</button></td>'}).join("")+'</tr>';
+ h+='<tr><th>Цена</th>'+c.map(function(i){return'<td><b>'+(m[i].p?money(m[i].p):"Цена по запросу")+'</b></td>'}).join("")+'</tr>';
+ h+='<tr><th>Бренд</th>'+c.map(function(i){return'<td>'+esc(m[i].b||"—")+'</td>'}).join("")+'</tr>';
+ keys.forEach(function(k){h+='<tr><th>'+esc(k)+'</th>'+c.map(function(i){var v="—";m[i].sp.forEach(function(s){if(s[0]===k)v=s[1]});return'<td>'+esc(v)+'</td>'}).join("")+'</tr>'});
+ el.innerHTML=h+'</table>';paint();tr(el)})}
+if($("#favgrid"))favPage();if($("#cmp"))cmpPage();
+/* быстрый заказ в 1 клик */
+function send(payload,msg,done){
+ if(SH.demo||!SH.leadUrl){msg.textContent=T("Демо: в рабочей версии заявка уходит менеджеру в Telegram.");return}
+ msg.textContent=T("Отправляем…");
+ fetch(SH.leadUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+ .then(function(r){if(!r.ok)throw 0;msg.textContent=T("Спасибо! Менеджер свяжется с вами в рабочее время.");done&&done()})
+ .catch(function(){msg.textContent=T("Не удалось отправить. Позвоните или напишите в WhatsApp.")})}
+function oneClick(b){var o=$("#ocm");if(o)o.remove();var m=document.createElement("div");m.id="ocm";
+ m.innerHTML='<form class="ocf"><h3>Быстрый заказ</h3><p class="mut">Оставьте имя и телефон, менеджер перезвонит и уточнит детали.</p><b>'+esc(b.dataset.name)+'</b><input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required><input name="site" class="hp" tabindex="-1" autocomplete="off"><button class="btn" type="submit">Отправить</button><button type="button" class="ghost" data-close>Закрыть</button><p class="ocmsg"></p></form>';
+ document.body.appendChild(m);tr(m);
+ m.addEventListener("click",function(e){if(e.target===m)m.remove()});
+ m.querySelector("form").addEventListener("submit",function(e){e.preventDefault();var f=e.target;
+  send({name:f.name.value,phone:f.phone.value,site:f.site.value,comment:"Быстрый заказ (1 клик). Страница: "+location.href,items:[{id:"",name:b.dataset.name,qty:1,price:+b.dataset.price||0}]},m.querySelector(".ocmsg"),function(){f.reset()})})}
+/* заказ в WhatsApp из корзины */
+var cartEl=$("#cart"),wo=$("#waorder");
+function waShow(){if(wo)wo.hidden=!$(".crow",cartEl)}
+if(cartEl&&wo){new MutationObserver(waShow).observe(cartEl,{childList:true});waShow()}
+function waOrder(){db().then(function(all){var m={};all.forEach(function(p){m[p.i]=p});var c={};try{c=JSON.parse(localStorage.getItem("cart")||"{}")}catch(e){}
+ var t=0,l=Object.keys(c).filter(function(i){return m[i]}).map(function(i){var s=m[i].p*c[i];t+=s;return"• "+m[i].n+" × "+c[i]+(m[i].p?" = "+money(s):"")});
+ if(!l.length)return;var txt="Здравствуйте! Хочу заказать:\n"+l.join("\n")+"\nИтого: "+money(t),w=SH.wa||"";
+ window.open(w+(w.indexOf("?")>-1?"&":"?")+"text="+encodeURIComponent(txt),"_blank")})}
+/* язык RU / KZ */
+var L="ru";try{L=localStorage.getItem("lang")==="kz"?"kz":"ru"}catch(e){}
+var D=null,RE=[];
+function T(s){return D&&D[s]||s}
+function tx(s){if(!D)return s;var o=D[s];if(o)return o;
+ for(var i=0;i<RE.length;i++){var r=RE[i];if(r[0].test(s))return s.replace(r[0],function(){var a=arguments;return r[1].replace(/\$(\d)/g,function(_,n){var c=a[+n];return D[c]||c})})}return s}
+function tr(root){if(!D||!root)return;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),n,list=[];
+ while(n=w.nextNode()){var p=n.parentNode;if(p&&/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))continue;list.push(n)}
+ list.forEach(function(n){var v=n.nodeValue,t=v.trim();if(!t)return;var o=D[v]?D[v]:null;if(o){n.nodeValue=o;return}
+  var k=tx(t);if(k!==t)n.nodeValue=v.replace(t,k)});
+ $$("[placeholder],[title],[aria-label]",root.nodeType===1?root:document).concat(root.nodeType===1?[root]:[]).forEach(function(el){["placeholder","title","aria-label"].forEach(function(a){var v=el.getAttribute&&el.getAttribute(a);if(v){var k=tx(v);if(k!==v)el.setAttribute(a,k)}})})}
+var lb=$("#lang");if(lb)lb.textContent=L==="kz"?"РУС":"ҚАЗ";
+if(L==="kz"){document.documentElement.lang="kk";fetch(R+"i18n-kz.json").then(function(r){return r.json()}).then(function(j){
+ D=j.d;RE=j.r.map(function(x){return[new RegExp(x[0]),x[1].replace(/\\(\d)/g,"$$$1")]});tr(document.body);
+ var busy=false;new MutationObserver(function(ms){if(busy)return;busy=true;setTimeout(function(){busy=false;tr(document.body)},50)}).observe(document.body,{childList:true,subtree:true})}).catch(function(){})}
+})();
