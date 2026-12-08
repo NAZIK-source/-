@@ -1,6 +1,7 @@
 (function(){
 var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
 var SH=window.SHOP||{},R=SH.root||"/",IDX=SH.demo?"index.html":"";
+function IMG(u){return SH.root?R+u.slice(1):u}
 function U(u){return SH.root?R+u.slice(1)+IDX:u}
 var CUR=(window.SHOP||{}).cur||"₸";
 function money(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" "+CUR}
@@ -30,7 +31,7 @@ if(qi){qi.addEventListener("input",function(){clearTimeout(tm);var v=qi.value.tr
   sr.style.display="block"})},200)});
  qi.addEventListener("keydown",function(e){if(e.key==="Enter"&&qi.value.trim())location.href=R+"search/"+IDX+"?q="+encodeURIComponent(qi.value.trim())});
  document.addEventListener("click",function(e){if(!e.target.closest(".search"))sr.style.display="none"})}
-function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(p.im)+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b>'+money(p.p)+'</b></div><button class="add" data-add="'+p.i+'">В корзину</button></article>'}
+function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(IMG(p.im))+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b>'+money(p.p)+'</b></div><button class="add" data-add="'+p.i+'">В корзину</button></article>'}
 if($("#sgrid")){var sq=new URLSearchParams(location.search).get("q")||"";if(qi)qi.value=sq;
  find(sq).then(function(r){$("#scnt").textContent=r.length?"Найдено: "+r.length:"Ничего не найдено";$("#sgrid").innerHTML=r.slice(0,120).map(tile).join("")})}
 /* фильтры каталога */

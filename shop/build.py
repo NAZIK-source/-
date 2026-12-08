@@ -21,8 +21,8 @@ WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77001234567")
 SHOP = os.getenv("SHOP_NAME", "КТ ТРОН")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
-ICONS = {"Сантехника": "🚽", "Террасные доски": "🪵", "Бамбуковые панели": "🎋", "Фасадные панели": "🏠", "Комплектующие": "🔩"}
-CAT_ICONS = {"Унитазы": "🚽", "Ванны": "🛁", "Смесители": "🚰", "Раковины и умывальники": "🚿", "Душевые": "🚿"}
+ICONS = {"Сантехника": "🚽", "Мебель для ванной": "🪞", "Террасные доски": "🪵", "Бамбуковые панели": "🎋", "Фасадные панели": "🏠", "Комплектующие": "🔩"}
+CAT_ICONS = {"Тумбы с раковиной": "🗄️", "Зеркала": "🪞", "Раковины": "🚿", "Душевые поддоны": "🚿", "Душевые стойки": "🚿", "Унитазы": "🚽", "Ванны": "🛁", "Смесители": "🚰", "Раковины и умывальники": "🚿", "Душевые": "🚿"}
 GROUP_ORDER = list(ICONS)
 RU = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "a b v g d e e zh z i y k l m n o p r s t u f h ts ch sh sch _ y _ e yu ya".split()))
 e = html.escape
@@ -85,7 +85,7 @@ def footer():
 
 
 def card(p):
-    img = f'<img loading="lazy" src="{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
+    img = f'<img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     st = '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"]}" data-c="{e(p["category"])}" '
@@ -119,7 +119,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 def product_page(p, groups, rel):
     gs = slugify(p["group"])
     cs = f"{gs}/{slugify(p['category'])}"
-    img = f'<img src="{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph big">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
+    img = f'<img src="/{e(p["image"])}" alt="{e(p["name"])}">' if p["image"] else f'<span class="ph big">{CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦")}</span>'
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     specs = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in p["specs"])
     if p["brand"]:
@@ -129,7 +129,7 @@ def product_page(p, groups, rel):
           "offers": {"@type": "Offer", "priceCurrency": "KZT", "price": p["price"], "url": SITE_URL + p["url"],
                      "availability": "https://schema.org/InStock" if p["stock"] else "https://schema.org/PreOrder"}}
     if p["image"]:
-        ld["image"] = p["image"]
+        ld["image"] = f"{SITE_URL}/{p['image']}"
     desc = f'{p["name"]} — {money(p["price"])}. {p["description"]}'[:160]
     return (head(f'{p["name"]} — купить в {CITY} | {SHOP}', desc, p["url"], f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>')
             + header(groups) + crumbs([(p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], None)])
@@ -146,13 +146,17 @@ def main():
     items = load()
     if DEMO:
         cnt = {}
-        items = [p for p in items if cnt.__setitem__(p["category"], cnt.get(p["category"], 0) + 1) or cnt[p["category"]] <= 10]
+        items = [p for p in items if cnt.__setitem__(p["category"], cnt.get(p["category"], 0) + 1) or cnt[p["category"]] <= int(os.getenv("DEMO_PER_CAT", "12"))]
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "static").mkdir(parents=True)
     if not DEMO:
         for f in (ROOT / "static").iterdir():
             shutil.copy(f, OUT / "static" / f.name)
+    used_imgs = {p["image"] for p in items if p["image"]}
+    (OUT / "images").mkdir()
+    for im in used_imgs:
+        shutil.copy(ROOT / im, OUT / im)
 
     tree = OrderedDict()
     for g in sorted({p["group"] for p in items}, key=lambda g: GROUP_ORDER.index(g) if g in GROUP_ORDER else 99):
@@ -179,6 +183,7 @@ def main():
                 return f'href="{pre}{u}"'
 
             content = re.sub(r'(href)="/((?!/)[^"#]*)"', fix, content)
+            content = re.sub(r'src="/(images/[^"]+)"', lambda m: f'src="{pre}{m.group(1)}"', content)
             content = re.sub(r'href="/#', f'href="{pre}index.html#', content)
             content = content.replace('<script src="/static/app.js"></script>', "<script>" + js + "</script>")
             content = content.replace("window.SHOP={", f'window.SHOP={{root:"{pre}",demo:1,')
@@ -224,7 +229,7 @@ def main():
     write("/search/", head(f"Поиск | {SHOP}", "Поиск по каталогу", "/search/", '<meta name="robots" content="noindex">') + header(groups)
           + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + footer())
 
-    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": p["image"], "b": p["brand"], "c": p["category"]} for p in items]
+    compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"]} for p in items]
     (OUT / "products.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                      + "".join(f"<url><loc>{SITE_URL}{u}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
