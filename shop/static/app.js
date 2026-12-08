@@ -83,3 +83,5 @@ document.addEventListener("click",function(ev){
   document.title=d.name+document.title.slice(document.title.indexOf(" — "));
   try{history.replaceState(null,"",a.getAttribute("href"))}catch(e){}
 });
+
+document.addEventListener("mousemove",function(ev){var b=ev.target.closest&&ev.target.closest(".pimg");if(!b)return;var i=b.querySelector("img");if(!i)return;var r=b.getBoundingClientRect();i.style.transformOrigin=((ev.clientX-r.left)/r.width*100)+"% "+((ev.clientY-r.top)/r.height*100)+"%"});

@@ -135,6 +135,7 @@ def head(title, desc, path, extra=""):
 
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
+    nav += f'<a class="salelink" href="/sale/">Акции</a>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/">{e(SHOP)}<small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
@@ -194,7 +195,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 {'<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label>' if any(p["stock"] is not None for p in items) else '<input id="instock" type="checkbox" hidden>'}<button id="reset" class="ghost">Сбросить</button></aside>
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
-<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
+{"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
 
 
 def sizes_block(p):
@@ -257,6 +258,9 @@ def main():
     for p in items:
         if p["rep"]:
             tree[p["group"]].setdefault(p["category"], []).append(p)
+    tree.setdefault("Фасадные панели", OrderedDict())  # прайса пока нет — раздел-заглушка
+    tree.move_to_end("Фасадные панели", last=False) if False else None
+    tree = OrderedDict(sorted(tree.items(), key=lambda kv: GROUP_ORDER.index(kv[0]) if kv[0] in GROUP_ORDER else 99))
     groups = list(tree)
     urls = ["/"] + ["/cart/"]
 
@@ -314,9 +318,9 @@ def main():
         return next((x for x in prods if x["image"]), None)
 
     def tile(href, title, count, prods, big=False):
-        c = cover(prods)
-        pic = f'<img loading="lazy" src="/{e(c["image"])}" alt="{e(title)}">' if c else f'<span class="ph">{ICONS.get(prods[0]["group"], "📦")}</span>'
-        return f'<a class="tile{" big" if big else ""}" href="{href}"><span class="tp">{pic}</span><b>{e(title)}</b><small>{count} товаров</small></a>'
+        c = cover(prods) if prods else None
+        pic = f'<img loading="lazy" src="/{e(c["image"])}" alt="{e(title)}">' if c else f'<span class="ph">{ICONS.get(title, "📦")}</span>'
+        return f'<a class="tile{" big" if big else ""}" href="{href}"><span class="tp">{pic}</span><b>{e(title)}</b><small>{f"{count} товаров" if count else "скоро в каталоге"}</small></a>'
 
     tiles = "".join(tile(f"/catalog/{slugify(g)}/", g, sum(len(v) for v in c.values()), [p for v in c.values() for p in v], True) for g, c in tree.items())
     cat_tiles = "".join(tile(f"/catalog/{slugify(g)}/{slugify(cn)}/", cn, len(v), v) for g, c in tree.items() for cn, v in c.items())
@@ -326,6 +330,14 @@ def main():
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
           + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в каталоге.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
           + f'<div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
+    seen_v, sale_items = set(), []
+    for p in items:
+        if p["old"] and id(p["vars"][0]) not in seen_v:
+            seen_v.add(id(p["vars"][0]))
+            sale_items.append(p)
+    write("/sale/", listing_page(f"Акции и скидки — {SHOP}", "Акции и скидки", f"Товары со скидками в каталоге {SHOP}.", "/sale/", groups, sale_items,
+                                 [("Все акции", "/sale/", len(sale_items), True)], [("Акции", None)]))
+    urls.append("/sale/")
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
           + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
 <input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>
