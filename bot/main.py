@@ -204,6 +204,54 @@ async def notify(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+_hits: dict[str, list[float]] = {}
+CORS = {"Access-Control-Allow-Origin": config.SITE_URL or "*", "Access-Control-Allow-Headers": "Content-Type"}
+
+
+async def lead_options(request: web.Request) -> web.Response:
+    return web.Response(headers=CORS)
+
+
+async def lead(request: web.Request) -> web.Response:
+    """POST /lead  публичная заявка из корзины сайта: {name, phone, comment, items:[{name,qty,price}]}."""
+    import time
+
+    ip = request.headers.get("X-Forwarded-For", request.remote or "").split(",")[0].strip()
+    now = time.time()
+    hits = [t for t in _hits.get(ip, []) if now - t < 600]
+    if len(hits) >= 5:
+        return web.Response(status=429, headers=CORS)
+    _hits[ip] = hits + [now]
+    try:
+        d = await request.json()
+        name, phone = str(d["name"]).strip()[:100], str(d["phone"]).strip()[:30]
+        items = d.get("items") or []
+        if not name or len(phone) < 6 or not isinstance(items, list):
+            raise ValueError
+    except Exception:
+        return web.Response(status=400, headers=CORS)
+    if d.get("site"):  # honeypot: боты заполняют скрытое поле
+        return web.json_response({"ok": True}, headers=CORS)
+    total = 0
+    lines = []
+    for it in items[:50]:
+        try:
+            q, pr = max(1, int(it["qty"])), max(0, int(it["price"]))
+            total += q * pr
+            lines.append(f"• {str(it['name'])[:120]} × {q} = {q * pr:,} ₸".replace(",", " "))
+        except Exception:
+            continue
+    text = (
+        "Новый заказ с сайта\n"
+        f"Имя: {name}\nТелефон: {phone}\n"
+        f"Комментарий: {str(d.get('comment', ''))[:500] or '—'}\n\n"
+        + "\n".join(lines)
+        + f"\n\nИтого: {total:,} ₸".replace(",", " ")
+    )
+    await request.app["bot"].send_message(config.ADMIN_CHAT_ID, text[:4000])
+    return web.json_response({"ok": True}, headers=CORS)
+
+
 async def main():
     logging.basicConfig(level=logging.INFO)
     bot = Bot(config.BOT_TOKEN)
@@ -212,7 +260,7 @@ async def main():
 
     app = web.Application()
     app["bot"] = bot
-    app.add_routes([web.post("/notify", notify)])
+    app.add_routes([web.post("/notify", notify), web.post("/lead", lead), web.options("/lead", lead_options)])
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", config.WEBHOOK_PORT).start()
