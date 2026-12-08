@@ -248,7 +248,7 @@ def main():
     names = ", ".join(g.lower() for g in groups)
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
           + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в наличии и под заказ.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
-          + f'<div id="cats" class="tiles">{tiles}</div><h2>Категории</h2><div class="tiles small">{cat_tiles}</div><h2>{feat_title}</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
+          + f'<div id="cats" class="tiles">{tiles}</div><h2>{feat_title}</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
           + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
 <input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>
