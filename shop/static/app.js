@@ -76,8 +76,9 @@ document.addEventListener("click",function(ev){
   var f=function(n){return Number(n).toLocaleString("ru-RU").replace(/\u00a0/g," ")+" ₸"};
   var pr=$(".pdp .price");if(pr&&+d.price)pr.innerHTML="<b>"+f(d.price)+"</b>"+(+d.old?"<s>"+f(d.old)+"</s>":"");
   var b=$(".pdp .add.big[data-add]");if(b)b.dataset.add=d.id;
+  var im=$(".pimg img");if(im&&d.img){im.src=(im.getAttribute("src").replace(/images\/[^\/]+$/,"")||"/")+"images/"+d.img.split("/").pop();im.alt=d.name}
   var pd=$("#pdesc");if(pd)pd.textContent=d.desc;
-  document.querySelectorAll(".specs tr").forEach(function(r){if(r.firstChild.textContent==="Размер")r.lastChild.textContent=d.size});
+  document.querySelectorAll(".specs tr").forEach(function(r){if(r.firstChild.textContent===a.parentNode.dataset.kind)r.lastChild.textContent=d.label});
   var cr=document.querySelector(".crumbs span");if(cr)cr.textContent=d.name;
   document.title=d.name+document.title.slice(document.title.indexOf(" — "));
   try{history.replaceState(null,"",a.getAttribute("href"))}catch(e){}

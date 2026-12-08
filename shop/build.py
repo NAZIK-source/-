@@ -91,19 +91,36 @@ def load():
 SIZE_RE = re.compile(r"\s*(\d+(?:[.,]\d+)?\s*[×xх*]\s*\d+(?:[.,]\d+)?(?:\s*[×xх*]\s*\d+(?:[.,]\d+)?)?)\s*(?:см|мм|cm|mm)?")
 
 
+COLORS = ("матовое золото", "золотистый", "хром", "черный", "графит")
+
+
 def group_variants(items):
-    """Товары, отличающиеся только размером, объединяются: p["vars"] — все размеры, p["rep"] — показывать в каталоге."""
+    """Объединяем товары-варианты: ванны/зеркала — по размеру, смесители — по цвету.
+    p["vars"] — все варианты, p["rep"] — показывать в каталоге, p["vlabel"] — подпись варианта."""
     g = {}
     for p in items:
-        m = SIZE_RE.search(p["name"])
-        p["vars"], p["rep"], p["size"], p["base"] = [p], True, "", p["name"]
+        p["vars"], p["rep"], p["vlabel"], p["vkind"], p["base"] = [p], True, "", "", p["name"]
+        name, m = p["name"], None
+        if p["category"] == "Ванны":
+            name = re.sub(r"\b([A-Z]+\d+)[-\d/]*", r"\1", name)
+        m = SIZE_RE.search(name)
         if m:
-            p["size"] = re.sub(r"\s+", "", m.group(1)).replace("x", "×").replace("х", "×").replace("*", "×")
-            p["base"] = SIZE_RE.sub("", p["name"], count=1).replace(" ,", ",").strip()
-            g.setdefault((p["category"], p["brand"], p["base"]), []).append(p)
+            lab = re.sub(r"\s+", " ", m.group(0).strip()).replace("x", "×").replace("х", "×").replace("*", "×")
+            p["vlabel"], p["vkind"] = lab if re.search(r"см|мм", lab) else lab + " см", "Размер"
+            p["base"] = SIZE_RE.sub("", name, count=1).replace(" ,", ",").strip()
+        elif p["category"] == "Смесители":
+            for c in COLORS:
+                mm = re.search(r",\s*" + c + r"\b", name)
+                if mm:
+                    p["vlabel"], p["vkind"] = c.capitalize(), "Цвет"
+                    p["base"] = (name[:mm.start()] + name[mm.end():]).strip()
+                    break
+        if p["vkind"]:
+            g.setdefault((p["category"], p["brand"], p["base"], p["vkind"]), []).append(p)
     for v in g.values():
         if len(v) > 1:
-            v.sort(key=lambda p: [float(x.replace(",", ".")) for x in p["size"].split("×")])
+            if v[0]["vkind"] == "Размер":
+                v.sort(key=lambda p: [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", p["vlabel"])])
             for p in v:
                 p["vars"] = v
                 p["rep"] = p is v[0]
@@ -154,7 +171,7 @@ def card(p):
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
             f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a>'
             f'<a class="nm" href="{p["url"]}">{e(nm)}</a><div class="br">{e(p["brand"])} {st}</div>'
-            + (f'<div class="pr"><b>{"от " if multi else ""}{money(p["price"])}</b>{old}</div>' + (f'<a class="add" href="{p["url"]}">Выбрать размер</a></article>' if multi else f'<button class="add" data-add="{p["id"]}">В корзину</button></article>') if p["price"]
+            + (f'<div class="pr"><b>{"от " if multi else ""}{money(p["price"])}</b>{old}</div>' + (f'<a class="add" href="{p["url"]}">Выбрать {"цвет" if p["vkind"] == "Цвет" else "размер"}</a></article>' if multi else f'<button class="add" data-add="{p["id"]}">В корзину</button></article>') if p["price"]
              else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
 
 
@@ -183,8 +200,8 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 def sizes_block(p):
     if len(p["vars"]) < 2:
         return ""
-    rows = "".join(f'<a class="sz{" on" if x is p else ""}" href="{x["url"]}" data-id="{e(x["id"])}" data-name="{e(x["name"])}" data-price="{x["price"]}" data-old="{x["old"] if x["old"] > x["price"] else 0}" data-size="{e(x["size"])} см" data-desc="{e(x["description"])}"><b>{e(x["size"])} см</b><span>{money(x["price"]) if x["price"] else "по запросу"}</span></a>' for x in p["vars"])
-    return f'<h2>Размеры</h2><div class="szs">{rows}</div>'
+    rows = "".join(f'<a class="sz{" on" if x is p else ""}" href="{x["url"]}" data-id="{e(x["id"])}" data-name="{e(x["name"])}" data-price="{x["price"]}" data-old="{x["old"] if x["old"] > x["price"] else 0}" data-label="{e(x["vlabel"])}" data-img="{e(x["image"])}" data-desc="{e(x["description"])}"><b>{e(x["vlabel"])}</b><span>{money(x["price"]) if x["price"] else "по запросу"}</span></a>' for x in p["vars"])
+    return f'<h2>{"Цвета" if p["vkind"] == "Цвет" else "Размеры"}</h2><div class="szs" data-kind="{e(p["vkind"])}">{rows}</div>'
 
 
 def product_page(p, groups, rel):
