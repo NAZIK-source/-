@@ -67,3 +67,18 @@ if(cartEl){db().then(function(all){var map={};all.forEach(function(p){map[p.i]=p
   .then(function(r){if(!r.ok)throw 0;setCart({});draw();f.reset();m.textContent="Спасибо! Менеджер свяжется с вами в рабочее время."})
   .catch(function(){m.textContent="Не удалось отправить. Позвоните или напишите в WhatsApp."})})})}
 })();
+
+document.addEventListener("click",function(ev){
+  var a=ev.target.closest&&ev.target.closest("a.sz");if(!a)return;ev.preventDefault();
+  var d=a.dataset,$=function(s){return document.querySelector(s)};
+  document.querySelectorAll("a.sz").forEach(function(x){x.classList.toggle("on",x===a)});
+  $(".pdp h1").textContent=d.name;$(".pdp .sku").textContent="Артикул: "+d.id;
+  var f=function(n){return Number(n).toLocaleString("ru-RU").replace(/\u00a0/g," ")+" ₸"};
+  var pr=$(".pdp .price");if(pr&&+d.price)pr.innerHTML="<b>"+f(d.price)+"</b>"+(+d.old?"<s>"+f(d.old)+"</s>":"");
+  var b=$(".pdp .add.big[data-add]");if(b)b.dataset.add=d.id;
+  var pd=$("#pdesc");if(pd)pd.textContent=d.desc;
+  document.querySelectorAll(".specs tr").forEach(function(r){if(r.firstChild.textContent==="Размер")r.lastChild.textContent=d.size});
+  var cr=document.querySelector(".crumbs span");if(cr)cr.textContent=d.name;
+  document.title=d.name+document.title.slice(document.title.indexOf(" — "));
+  try{history.replaceState(null,"",a.getAttribute("href"))}catch(e){}
+});

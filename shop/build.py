@@ -183,7 +183,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 def sizes_block(p):
     if len(p["vars"]) < 2:
         return ""
-    rows = "".join(f'<a class="sz{" on" if x is p else ""}" href="{x["url"]}"><b>{e(x["size"])} см</b><span>{money(x["price"]) if x["price"] else "по запросу"}</span></a>' for x in p["vars"])
+    rows = "".join(f'<a class="sz{" on" if x is p else ""}" href="{x["url"]}" data-id="{e(x["id"])}" data-name="{e(x["name"])}" data-price="{x["price"]}" data-old="{x["old"] if x["old"] > x["price"] else 0}" data-size="{e(x["size"])} см" data-desc="{e(x["description"])}"><b>{e(x["size"])} см</b><span>{money(x["price"]) if x["price"] else "по запросу"}</span></a>' for x in p["vars"])
     return f'<h2>Размеры</h2><div class="szs">{rows}</div>'
 
 
@@ -213,7 +213,7 @@ def product_page(p, groups, rel):
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
-{sizes_block(p)}<h2>Описание</h2><p>{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
+{sizes_block(p)}<h2>Описание</h2><p id="pdesc">{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
 <h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div>""" + footer())
 
 
