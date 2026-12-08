@@ -49,8 +49,19 @@ def ask_url(p):
     return f"{WHATSAPP}{sep}text={e('Здравствуйте! Интересует цена: ' + p['name'] + ' (арт. ' + p['id'] + ')')}"
 
 
+def featured():
+    """featured.csv: id, hit (1 = хит продаж), discount (скидка в %). Не затирается при импорте прайсов."""
+    out = {}
+    fp = ROOT / "featured.csv"
+    if fp.exists():
+        with open(fp, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                out[r["id"].strip()] = (r.get("hit", "").strip() in ("1", "да", "yes"), int(float(r.get("discount") or 0)))
+    return out
+
+
 def load():
-    items, seen = [], set()
+    items, seen, feat = [], set(), featured()
     with open(ROOT / "catalog.csv", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             if not row.get("name"):
@@ -68,6 +79,11 @@ def load():
                 stock=int(row["stock"]) if row.get("stock") else None,
                 specs=[tuple(x.split(":", 1)) for x in row.get("specs", "").split(";") if ":" in x],
             )
+            hit, disc = feat.get(row["id"], (False, 0))
+            row["hit"], row["disc"] = hit, disc
+            if disc and row["price"] and not row["old"]:  # скидка: зачёркиваем цену с наценкой, показываем сниженную
+                row["old"] = row["price"]
+                row["price"] = int(row["price"] * (100 - disc) / 100 / 10 + 0.5) * 10
             items.append(row)
     return items
 
@@ -81,7 +97,7 @@ def head(title, desc, path, extra=""):
 
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
-    return f"""<header class="top"><div class="wrap bar">
+    return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/">{e(SHOP)}<small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
 <a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a>
@@ -92,8 +108,17 @@ def header(groups):
 def footer():
     return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
-<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.</div></div></footer>
+<div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
 <script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}"}}</script><script src="/static/app.js"></script></body></html>"""
+
+
+def badges(p):
+    out = ""
+    if p.get("hit"):
+        out += '<i class="bd hit">Хит</i>'
+    if p.get("disc") and p["old"]:
+        out += f'<i class="bd sale">−{p["disc"]}%</i>'
+    return f'<span class="bds">{out}</span>' if out else ""
 
 
 def card(p):
@@ -101,7 +126,7 @@ def card(p):
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     st = "" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
-            f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}</a>'
+            f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a>'
             f'<a class="nm" href="{p["url"]}">{e(p["name"])}</a><div class="br">{e(p["brand"])} {st}</div>'
             + (f'<div class="pr"><b>{money(p["price"])}</b>{old}</div><button class="add" data-add="{p["id"]}">В корзину</button></article>' if p["price"]
              else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
@@ -150,7 +175,7 @@ def product_page(p, groups, rel):
     desc = f'{p["name"]} — {money(p["price"]) if p["price"] else "цена по запросу"}. {p["description"]}'[:160]
     return (head(f'{p["name"]} — купить в {CITY} | {SHOP}', desc, p["url"], f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>')
             + header(groups) + crumbs([(p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], None)])
-            + f"""<div class="pdp"><div class="pimg">{img}</div><div><h1>{e(p["name"])}</h1>
+            + f"""<div class="pdp"><div class="pimg">{img}{badges(p)}</div><div><h1>{e(p["name"])}</h1>
 <p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
@@ -170,7 +195,7 @@ def main():
     if not DEMO:
         for f in (ROOT / "static").iterdir():
             shutil.copy(f, OUT / "static" / f.name)
-    used_imgs = {p["image"] for p in items if p["image"]}
+    used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"}
     (OUT / "images").mkdir()
     for im in used_imgs:
         shutil.copy(ROOT / im, OUT / im)
@@ -243,21 +268,12 @@ def main():
 
     tiles = "".join(tile(f"/catalog/{slugify(g)}/", g, sum(len(v) for v in c.values()), [p for v in c.values() for p in v], True) for g, c in tree.items())
     cat_tiles = "".join(tile(f"/catalog/{slugify(g)}/{slugify(cn)}/", cn, len(v), v) for g, c in tree.items() for cn, v in c.items())
-    hot = [p for p in items if p["old"]][:8]
-    if hot:
-        feat_title = "Акции"
-    else:  # без акций: по одному товару с фото и ценой из разных категорий
-        feat_title, pool = "Популярные товары", [v for c in tree.values() for v in c.values()]
-        hot = []
-        for k in range(2):
-            for v in pool:
-                ok = [x for x in v if x["image"] and x["price"]]
-                if len(ok) > k * 3 and len(hot) < 8:
-                    hot.append(ok[k * 3])
+    hits = [p for p in items if p["hit"]][:8]
+    sales = [p for p in items if p["old"]][:12]
     names = ", ".join(g.lower() for g in groups)
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/")
           + header(groups) + f'<section class="hero"><h1>Сантехника и отделочные материалы</h1><p>{names.capitalize()} — {len(items)}+ позиций в каталоге.</p><a class="btn" href="#cats">Открыть каталог</a></section>'
-          + f'<div id="cats" class="tiles">{tiles}</div><h2>{feat_title}</h2><div class="grid">{"".join(card(p) for p in hot)}</div>' + footer())
+          + f'<div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
     write("/cart/", head(f"Корзина | {SHOP}", "Оформление заявки", "/cart/", '<meta name="robots" content="noindex">') + header(groups)
           + """<h1>Корзина</h1><div id="cart"></div><form id="lead" class="lead" hidden><h2>Оформить заявку</h2>
 <input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>
