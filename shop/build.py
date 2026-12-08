@@ -37,11 +37,16 @@ def money(v):
     return f"{int(v):,}".replace(",", " ") + f" {CUR}"
 
 
+def ask_url(p):
+    sep = "&" if "?" in WHATSAPP else "?"
+    return f"{WHATSAPP}{sep}text={e('Здравствуйте! Интересует цена: ' + p['name'] + ' (арт. ' + p['id'] + ')')}"
+
+
 def load():
     items, seen = [], set()
     with open(ROOT / "catalog.csv", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
-            if not row.get("name") or not row.get("price"):
+            if not row.get("name"):
                 continue
             row = {k: (v or "").strip() for k, v in row.items()}
             slug = row["id"] if DEMO else f"{slugify(row['name'])}-{row['id']}"
@@ -51,7 +56,7 @@ def load():
             row.update(
                 slug=slug,
                 url=f"/product/{slug}/",
-                price=int(float(row["price"])),
+                price=int(float(row["price"])) if row.get("price") else 0,
                 old=int(float(row["old_price"])) if row.get("old_price") else 0,
                 stock=int(row.get("stock") or 0),
                 specs=[tuple(x.split(":", 1)) for x in row.get("specs", "").split(";") if ":" in x],
@@ -91,7 +96,8 @@ def card(p):
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"]}" data-c="{e(p["category"])}" '
             f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}</a>'
             f'<a class="nm" href="{p["url"]}">{e(p["name"])}</a><div class="br">{e(p["brand"])} {st}</div>'
-            f'<div class="pr"><b>{money(p["price"])}</b>{old}</div><button class="add" data-add="{p["id"]}">В корзину</button></article>')
+            + (f'<div class="pr"><b>{money(p["price"])}</b>{old}</div><button class="add" data-add="{p["id"]}">В корзину</button></article>' if p["price"]
+             else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
 
 
 def crumbs(parts):
@@ -128,15 +134,17 @@ def product_page(p, groups, rel):
           "brand": {"@type": "Brand", "name": p["brand"]}, "category": p["category"],
           "offers": {"@type": "Offer", "priceCurrency": "KZT", "price": p["price"], "url": SITE_URL + p["url"],
                      "availability": "https://schema.org/InStock" if p["stock"] else "https://schema.org/PreOrder"}}
+    if not p["price"]:
+        del ld["offers"]
     if p["image"]:
         ld["image"] = f"{SITE_URL}/{p['image']}"
-    desc = f'{p["name"]} — {money(p["price"])}. {p["description"]}'[:160]
+    desc = f'{p["name"]} — {money(p["price"]) if p["price"] else "цена по запросу"}. {p["description"]}'[:160]
     return (head(f'{p["name"]} — купить в {CITY} | {SHOP}', desc, p["url"], f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>')
             + header(groups) + crumbs([(p["group"], f"/catalog/{gs}/"), (p["category"], f"/catalog/{cs}/"), (p["name"], None)])
             + f"""<div class="pdp"><div class="pimg">{img}</div><div><h1>{e(p["name"])}</h1>
-<p class="sku">Артикул: {e(p["id"])}</p><div class="price"><b>{money(p["price"])}</b>{old}</div>
+<p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
 <p>{'<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
-<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>
+{f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
 <h2>Описание</h2><p>{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
 <h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div>""" + footer())

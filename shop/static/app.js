@@ -31,7 +31,7 @@ if(qi){qi.addEventListener("input",function(){clearTimeout(tm);var v=qi.value.tr
   sr.style.display="block"})},200)});
  qi.addEventListener("keydown",function(e){if(e.key==="Enter"&&qi.value.trim())location.href=R+"search/"+IDX+"?q="+encodeURIComponent(qi.value.trim())});
  document.addEventListener("click",function(e){if(!e.target.closest(".search"))sr.style.display="none"})}
-function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(IMG(p.im))+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b>'+money(p.p)+'</b></div><button class="add" data-add="'+p.i+'">В корзину</button></article>'}
+function tile(p){return'<article class="card"><a class="im" href="'+U(p.u)+'">'+(p.im?'<img loading="lazy" src="'+esc(IMG(p.im))+'" alt="">':'<span class="ph">'+p.g+'</span>')+'</a><a class="nm" href="'+U(p.u)+'">'+esc(p.n)+'</a><div class="br">'+esc(p.b)+'</div><div class="pr"><b'+(p.p?'':' class="ask"')+'>'+(p.p?money(p.p):"Цена по запросу")+'</b></div>'+(p.p?'<button class="add" data-add="'+p.i+'">В корзину</button>':'<a class="add" href="'+U(p.u)+'">Подробнее</a>')+'</article>'}
 if($("#sgrid")){var sq=new URLSearchParams(location.search).get("q")||"";if(qi)qi.value=sq;
  find(sq).then(function(r){$("#scnt").textContent=r.length?"Найдено: "+r.length:"Ничего не найдено";$("#sgrid").innerHTML=r.slice(0,120).map(tile).join("")})}
 /* фильтры каталога */
@@ -40,8 +40,8 @@ if(list){var cards=$$(".card",list),PAGE=24,shown=PAGE,more=$("#more");
  var base=cards.slice();
  function apply(){
   var b=$$('input[name=b]:checked').map(function(x){return x.value}),mn=parseFloat($("#pmin").value)||0,mx=parseFloat($("#pmax").value)||1e12,st=$("#instock").checked,so=$("#sort").value;
-  var v=base.filter(function(c){var p=+c.dataset.p;return(!b.length||b.indexOf(c.dataset.b)>-1)&&p>=mn&&p<=mx&&(!st||+c.dataset.s>0)});
-  if(so)v.sort(function(x,y){return so==="pa"?x.dataset.p-y.dataset.p:so==="pd"?y.dataset.p-x.dataset.p:x.dataset.n.localeCompare(y.dataset.n,"ru")});
+  var P=function(c){return+c.dataset.p||1e12};var v=base.filter(function(c){var p=+c.dataset.p;return(!b.length||b.indexOf(c.dataset.b)>-1)&&p>=mn&&p<=mx&&(!st||+c.dataset.s>0)});
+  if(so)v.sort(function(x,y){return so==="pa"?P(x)-P(y):so==="pd"?(+y.dataset.p||0)-(+x.dataset.p||0):x.dataset.n.localeCompare(y.dataset.n,"ru")});
   cards.forEach(function(c){c.style.display="none"});
   v.forEach(function(c,i){list.appendChild(c);c.style.display=i<shown?"":"none"});
   $("#cnt").textContent=v.length+" товаров";more.hidden=v.length<=shown;apply.n=v.length}

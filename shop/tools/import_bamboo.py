@@ -17,7 +17,7 @@ skipped = []
 
 
 def row(pid, group, cat, name, price, image, desc, specs):
-    out.append([pid, group, cat, "", name, price, "", 0, image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸"])
+    out.append([pid, group, cat, "", name, price if price else "", "", 0, image, desc, ";".join(f"{k}:{v}" for k, v in specs), f"{price} ₸" if price else "нет цены в прайсе"])
 
 
 def nearest(imgs, y, col=None):
@@ -49,12 +49,12 @@ def main(pdf):
             tops = [x for x in pg["txt"] if abs(x["top"] - t["top"]) <= 24]
             price = next((x["text"] for x in tops if x["left"] > 600), None)
             if not price or not price.isdigit():
-                skipped.append(code)  # в прайсе вместо цены «###»
-                continue
+                skipped.append(code)  # в прайсе вместо цены «###» -> товар без цены («Цена по запросу»)
+                price = ""
             im = nearest(imgs, t["top"] + 15, (200, 320))
             extra = " (RS-01)" if code == "2601" else ""
-            row(f"BAM-{code}", G_PANEL, "Стеновые панели (листы)", f"Бамбуковая стеновая панель {code}{extra}, 1220×2900 мм", int(price), p.save(im["num"]),
-                "Стеновая панель 1220×2900 мм. Цена за лист.", [("Размер", "1220×2900 мм"), ("Код", code + extra)])
+            row(f"BAM-{code}", G_PANEL, "Стеновые панели (листы)", f"Бамбуковая стеновая панель {code}{extra}, 1220×2900 мм", int(price) if price else 0, p.save(im["num"]),
+                "Стеновая панель 1220×2900 мм." + (" Цена за лист." if price else " Цена по запросу."), [("Размер", "1220×2900 мм"), ("Код", code + extra)])
     # 2. реечные панели (стр. 10-11)
     reiki = [(10, 238, "150×2900", 2100), (10, 380, "168×2900", 2300), (10, 533, "160×2900", 2300), (10, 694, "159×2900", 2300), (10, 847, "158×2900", 2300),
              (10, 1004, "160×2900", 2600), (11, 163, "200×2900", 2800), (11, 344, "140×2900", 2300)]
@@ -100,7 +100,7 @@ def main(pdf):
         w = csv.writer(f)
         w.writerow(H)
         w.writerows(old + out)
-    print(len(out), "товаров добавлено; без цены в прайсе (пропущены):", ", ".join(skipped))
+    print(len(out), "товаров добавлено; без цены в прайсе (на сайте «Цена по запросу»):", ", ".join(skipped))
 
 
 if __name__ == "__main__":
