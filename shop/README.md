@@ -16,4 +16,6 @@
 
 Бамбуковые панели: `python tools/import_bamboo.py <прайс.pdf>` (добавляет строки в `catalog.csv`, цены уже в ₸).
 
+Террасные доски: `python tools/import_terrace.py <прайс.pdf>` (цена за штуку, каждый цвет — отдельная позиция).
+
 `catalog_demo.csv` — прежние демо-данные (`make_demo.py`).
