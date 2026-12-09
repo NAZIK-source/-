@@ -73,8 +73,15 @@ def photos():
 def load():
     items, seen, feat = [], set(), featured()
     PHOTOS = photos()
-    with open(ROOT / "catalog.csv", encoding="utf-8-sig", newline="") as f:
-        for row in csv.DictReader(f):
+    def rows():
+        for name in ("catalog.csv", "extra.csv"):  # extra.csv: добавленные вручную товары, переживают импорт прайсов
+            p = ROOT / name
+            if p.exists():
+                with open(p, encoding="utf-8-sig", newline="") as f:
+                    yield from csv.DictReader(f)
+
+    if True:
+        for row in rows():
             if not row.get("name"):
                 continue
             row = {k: (v or "").strip() for k, v in row.items()}
@@ -92,6 +99,7 @@ def load():
             )
             if row["id"] in PHOTOS:
                 row["image"] = PHOTOS[row["id"]]
+                row["description"] = re.sub(r"\s*Фото ориентировочно\.?", "", row.get("description", ""))
             hit, disc = feat.get(row["id"], (False, 0))
             row["hit"], row["disc"] = hit, disc
             if disc and row["price"] and not row["old"]:  # скидка: зачёркиваем цену с наценкой, показываем сниженную
