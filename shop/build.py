@@ -428,9 +428,20 @@ def main():
         ("Гарантия производителя", "На всю сантехнику"), ("Заказ в WhatsApp", "Ответим в рабочее время")))
     org = {"@context": "https://schema.org", "@type": "Store", "name": SHOP, "url": SITE_URL, "telephone": PHONE,
            "address": {"@type": "PostalAddress", "addressLocality": CITY, "addressCountry": "KZ"}}
+    mp = {}
+    for p in items:
+        if p["rep"] and p["image"]:
+            mp.setdefault(p["category"], []).append(p)
+    lists, run = list(mp.values()), []
+    while len(run) < 120 and any(lists):  # по кругу из всех категорий
+        for lst in lists:
+            if lst and len(run) < 120:
+                run.append(lst.pop(0))
+    mq = "".join(f'<a href="{p["url"]}" title="{e(p["name"])}"><img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}"></a>' for p in run)
+    marquee = f'<div class="marq" aria-label="Наш ассортимент"><div class="mtrack" style="animation-duration:{len(run) * 3}s">{mq}{mq}</div></div>'
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
-          + header(groups) + f'{slider}'
+          + header(groups) + f'{slider}{marquee}'
           + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
     seen_v, sale_items = set(), []
     for p in items:
