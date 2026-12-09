@@ -396,8 +396,20 @@ def main():
 
     tiles = "".join(tile(f"/catalog/{slugify(g)}/", g, sum(len(v) for v in c.values()), [p for v in c.values() for p in v], True) for g, c in tree.items())
     cat_tiles = "".join(tile(f"/catalog/{slugify(g)}/{slugify(cn)}/", cn, len(v), v) for g, c in tree.items() for cn, v in c.items())
-    hits = [p for p in items if p["hit"] and p["rep"]][:8]
-    sales = [p for p in items if p["old"] and p["rep"]][:12]
+    hits = [p for p in items if p["hit"] and p["rep"]][:16]
+    if len(hits) < 16:  # добираем до двух рядов по 8: по кругу из разных категорий, только с фото и ценой
+        pools = {}
+        for p in items:
+            if p["rep"] and p["image"] and p["price"] and p not in hits:
+                pools.setdefault(p["category"], []).append(p)
+        lists = list(pools.values())
+        k = 0
+        while len(hits) < 16 and any(lists):
+            lst = lists[k % len(lists)]
+            if lst:
+                hits.append(lst.pop(0))
+            k += 1
+    sales = [p for p in items if p["old"] and p["rep"]][:16]
     names = ", ".join(g.lower() for g in groups)
     slides = [("images/slide-1.jpg", "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог"),
               ("images/slide-2.jpg", "Мебель для ванной", "Тумбы с раковиной, зеркала с LED-подсветкой", "/catalog/mebel-dlya-vannoy/", "Смотреть"),
@@ -419,7 +431,7 @@ def main():
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
           + header(groups) + f'{slider}'
-          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
+          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
     seen_v, sale_items = set(), []
     for p in items:
         if p["old"] and id(p["vars"][0]) not in seen_v:
