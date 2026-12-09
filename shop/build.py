@@ -103,6 +103,8 @@ def load():
             if row["category"] == "Смесители":  # делим по назначению
                 nl = row["name"].lower()
                 row["category"] = "Смесители для кухни" if "кухн" in nl else "Смесители для ванны" if "для ванны" in nl else "Смесители для умывальника"
+            if row["category"] == "Вагонка":  # вагонка — это фасадные панели
+                row["group"] = "Фасадные панели"
             hit, disc = feat.get(row["id"], (False, 0))
             row["hit"], row["disc"] = hit, disc
             if disc and row["price"] and not row["old"]:  # скидка: зачёркиваем цену с наценкой, показываем сниженную
