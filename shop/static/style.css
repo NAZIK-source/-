@@ -81,3 +81,5 @@ footer{background:var(--panel);margin-top:24px}
 @media(max-width:700px){.logo .lg{width:118px}.hl{font-size:1.05rem;gap:2px}.hl b{font-size:.62rem;padding:0 5px;min-width:15px}.lang{padding:5px 7px;font-size:.72rem}.cartlink{padding:6px 9px;font-size:.82rem}.cartlink b{padding:0 6px}.bar{gap:6px 8px}
 .perk{padding:10px 12px}.perk b{font-size:.82rem}.perk span{font-size:.75rem}}
 @media(max-width:700px){.logo{flex:1 1 0;min-width:0}.logo .lg{width:100px}.hl b{padding:0 4px;min-width:14px}.bar{flex-wrap:wrap;gap:6px}.cartlink{white-space:nowrap}.cartlink b{margin-left:2px}}
+
+.grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}.card{padding:14px}.card .nm,.card h3{font-size:1.02rem}@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
