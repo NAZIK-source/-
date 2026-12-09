@@ -61,8 +61,18 @@ def featured():
     return out
 
 
+def photos():
+    """photos.csv: id,image -- свои фото товаров; переживает повторный импорт прайсов."""
+    p = ROOT / "photos.csv"
+    if not p.exists():
+        return {}
+    with open(p, encoding="utf-8-sig", newline="") as f:
+        return {r["id"]: r["image"] for r in csv.DictReader(f) if r.get("id") and r.get("image")}
+
+
 def load():
     items, seen, feat = [], set(), featured()
+    PHOTOS = photos()
     with open(ROOT / "catalog.csv", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             if not row.get("name"):
@@ -80,6 +90,8 @@ def load():
                 stock=int(row["stock"]) if row.get("stock") else None,
                 specs=[tuple(x.split(":", 1)) for x in row.get("specs", "").split(";") if ":" in x],
             )
+            if row["id"] in PHOTOS:
+                row["image"] = PHOTOS[row["id"]]
             hit, disc = feat.get(row["id"], (False, 0))
             row["hit"], row["disc"] = hit, disc
             if disc and row["price"] and not row["old"]:  # скидка: зачёркиваем цену с наценкой, показываем сниженную
