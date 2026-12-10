@@ -97,3 +97,5 @@ footer{background:var(--panel);margin-top:24px}
 @media(max-width:800px){.shopmap{grid-template-columns:1fr}}
 
 .contact{display:flex;flex-direction:column;line-height:1.25;white-space:nowrap}.contact .tel,.contact .mail{font-size:.95rem;font-weight:600;opacity:1}.contact .mail:hover,.contact .tel:hover{color:var(--acc)}@media(max-width:900px){.contact{display:none}}
+
+.seotext{margin:34px 0 10px;padding:22px 24px;background:rgba(255,255,255,.04);border-radius:14px;line-height:1.65;max-width:900px}.seotext h2{font-size:1.15rem;margin:0 0 10px}.seotext p{margin:0 0 10px;opacity:.88}

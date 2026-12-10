@@ -3,6 +3,7 @@
 Настройки через переменные окружения: SITE_URL, LEAD_URL, PHONE, WHATSAPP, SHOP_NAME, CITY
 """
 import i18n
+import seo_texts
 import csv
 import html
 import json
@@ -237,7 +238,16 @@ def crumbs(parts):
     return '<nav class="crumbs">' + " › ".join(out) + "</nav>"
 
 
+def seo_block(st):
+    if not st:
+        return ""
+    return '<div class="seotext"><h2>' + e(st[1]) + '</h2>' + "".join(f"<p>{e(x)}</p>" for x in st[2]) + '</div>'
+
+
 def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
+    st = seo_texts.T.get(path)
+    if st:
+        desc = st[0]
     brands = sorted({p["brand"] for p in items if p["brand"]})
     side = "".join(f'<a href="{u}"{" class=on" if on else ""}>{e(n)} <small>{c}</small></a>' for n, u, c, on in side_cats)
     bl = "".join(f'<label><input type="checkbox" name="b" value="{e(b)}"> {e(b)}</label>' for b in brands)
@@ -249,7 +259,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 {'<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label>' if any(p["stock"] is not None for p in items) else '<input id="instock" type="checkbox" hidden>'}<button id="reset" class="ghost">Сбросить</button></aside>
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
-{"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button></section></div>""" + footer())
+{"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button>{seo_block(st)}</section></div>""" + footer())
 
 
 MIXERS = ("Смесители для кухни", "Смесители для ванны", "Смесители для умывальника")
