@@ -230,7 +230,7 @@ details{margin:18px 0;background:#fff;border:1px solid #d8e2ee;border-radius:10p
 <label>Категория (например: Раковины)</label><input id=ac required><label>Цена закупки, ₸ (можно пусто — «по запросу»)</label><input id=ap type=number min=0><label>Описание (можно позже)</label><input id=ad><label>Фото (можно позже)</label><input id=af type=file accept="image/*">
 <p><button>Добавить</button> <button type=button class=sec onclick="add.close()">Отмена</button></p></form></dialog><dialog id=big style="max-width:96vw;width:auto;padding:10px;text-align:center"><div style="text-align:right"><button class=sec onclick="big.close()">Закрыть ✕</button></div><img id=bigimg style="max-width:92vw;max-height:82vh;display:block;margin:8px auto"><small id=bigcap></small></dialog>
 <dialog id=cd style="max-width:640px"><form onsubmit="return cardsave(event)"><b>Карточка товара</b> <small id=cid></small>
-<label>Название</label><input id=cn required><label>Раздел</label><select id=cg><option>Сантехника<option>Мебель для ванной<option>Террасные доски<option>Бамбуковые панели<option>Фасадные панели<option>Комплектующие</select>
+<label>Артикул (можно изменить)</label><input id=cart required><label>Название</label><input id=cn required><label>Раздел</label><select id=cg><option>Сантехника<option>Мебель для ванной<option>Террасные доски<option>Бамбуковые панели<option>Фасадные панели<option>Комплектующие</select>
 <label>Категория</label><input id=cc list=catlist required><datalist id=catlist></datalist><label>Бренд</label><input id=cb>
 <label>Описание (пусто — убрать)</label><textarea id=cdsc rows=5 style="width:100%;box-sizing:border-box;font:inherit;padding:7px;border:1px solid #c5d2e0;border-radius:8px"></textarea>
 <label>Характеристики: по одной на строке, «Параметр: значение» (удалите строку — характеристика уйдёт)</label><textarea id=csp rows=7 style="width:100%;box-sizing:border-box;font:inherit;padding:7px;border:1px solid #c5d2e0;border-radius:8px"></textarea>
@@ -258,7 +258,7 @@ const r=document.querySelector(`tr[data-i="${i}"]`);r.classList.add('ch');if(k==
 function msg(t,ms=4000){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m.t);m.t=setTimeout(()=>m.style.display='none',ms)}
 async function save(){$('save').disabled=true;msg('Сохраняю и обновляю сайт…',60000);
 try{const r=await fetch('save',{method:'POST',body:JSON.stringify(Object.values(ch))});const j=await r.json();
-if(j.ok){for(const k in ch)delete ch[k];$('save').textContent='Сохранить и опубликовать';render();msg('Готово: сайт обновлён',5000)}else{msg(j.msg||'Ошибка',9000);$('save').disabled=false}}catch(e){msg('Нет связи с сервером',6000);$('save').disabled=false}}
+if(j.ok){if(Object.values(ch).some(x=>x.newid)){location.reload();return}for(const k in ch)delete ch[k];$('save').textContent='Сохранить и опубликовать';render();msg('Готово: сайт обновлён',5000)}else{msg(j.msg||'Ошибка',9000);$('save').disabled=false}}catch(e){msg('Нет связи с сервером',6000);$('save').disabled=false}}
 async function photo(i,inp){const f=inp.files[0];if(!f)return;const p=D[i],fd=new FormData();fd.append('file',f);msg('Загружаю фото…',30000);
 const r=await fetch('photo/'+encodeURIComponent(p.id),{method:'POST',body:fd});const j=await r.json();if(j.ok){p.image=j.image;ch[p.id]=p;$('save').disabled=false;$('save').textContent='Сохранить и опубликовать ('+Object.keys(ch).length+')';render();msg('Фото загружено. Нажмите «Сохранить и опубликовать»')}else msg(j.msg||'Ошибка фото',6000)}
 async function addp(e){e.preventDefault();const fd=new FormData();fd.append('id',$('aid').value);fd.append('desc',$('ad').value);fd.append('name',$('an').value);fd.append('group',$('ag').value);fd.append('category',$('ac').value);fd.append('price',$('ap').value);if($('af').files[0])fd.append('file',$('af').files[0]);
@@ -267,10 +267,10 @@ function zoom(i){const p=D[i];$('bigimg').src=img(p);$('bigcap').textContent=p.n
 $('catlist').innerHTML=[...new Set(D.map(p=>p.cat.split(' / ')[1]))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
 let cur=-1;
 async function card(i){cur=i;const p=D[i];if(!p.full){msg('Открываю карточку…',8000);try{const r=await fetch('item/'+encodeURIComponent(p.id));p.full=await r.json()}catch(e){msg('Нет связи');return}}
-const f=p.full;$('cid').textContent='Артикул: '+p.id;$('cn').value=f.name;$('cg').value=f.group;$('cc').value=f.category;$('cb').value=f.brand;$('cdsc').value=f.description;
+const f=p.full;$('cid').textContent='';$('cart').value=p.id;$('cn').value=f.name;$('cg').value=f.group;$('cc').value=f.category;$('cb').value=f.brand;$('cdsc').value=f.description;
 $('csp').value=f.specs.map(x=>x[0]+': '+x[1]).join('\\n');$('chd').checked=!!p.hidden;cd.showModal()}
 function cardsave(e){e.preventDefault();const p=D[cur],f=p.full;
-f.name=$('cn').value.trim();f.group=$('cg').value;f.category=$('cc').value.trim();f.brand=$('cb').value.trim();f.description=$('cdsc').value.trim();
+const na=$('cart').value.trim();if(!na){msg('Артикул не может быть пустым');return false}if(na!==p.id&&D.some(x=>x.id===na)){msg('Такой артикул уже есть');return false}if(na!==p.id)p.newid=na;f.name=$('cn').value.trim();f.group=$('cg').value;f.category=$('cc').value.trim();f.brand=$('cb').value.trim();f.description=$('cdsc').value.trim();
 f.specs=$('csp').value.split('\\n').map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.indexOf(':');return k<0?[l,'']:[l.slice(0,k).trim(),l.slice(k+1).trim()]});
 p.name=f.name;p.cat=f.group+' / '+f.category;p.card=f;p.hidden=$('chd').checked;ch[p.id]=p;$('save').disabled=false;$('save').textContent='Сохранить и опубликовать ('+Object.keys(ch).length+')';cd.close();render();msg('Карточка изменена. Нажмите «Сохранить и опубликовать»');return false}
 $('q').oninput=render;$('c').onchange=render;render();
@@ -316,6 +316,40 @@ async def img(request):
     return web.FileResponse(p)
 
 
+def rename_id(old: str, new: str) -> None:
+    ids = {(r.get("id") or "").strip() for r in read_csv(CATALOG) + read_csv(EXTRA)}
+    if new in ids:
+        raise ValueError(f"Артикул {new} уже есть")
+    for p, fields in ((CATALOG, FIELDS), (EXTRA, FIELDS)):
+        rows = read_csv(p)
+        if any((r.get("id") or "").strip() == old for r in rows):
+            for r in rows:
+                if (r.get("id") or "").strip() == old:
+                    r["id"] = new
+            with open(p, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+                w.writeheader()
+                w.writerows(rows)
+    ov = read_overrides()
+    if old in ov:
+        ov[old]["id"] = new
+        ov[new] = ov.pop(old)
+        write_overrides(ov)
+    feat = read_featured()
+    if old in feat:
+        feat[new] = feat.pop(old)
+        write_featured(feat)
+    ph = read_csv(PHOTOS)
+    if any(r.get("id") == old for r in ph):
+        for r in ph:
+            if r.get("id") == old:
+                r["id"] = new
+        with open(PHOTOS, "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["id", "image"])
+            w.writeheader()
+            w.writerows(ph)
+
+
 async def item(request):
     i = request.match_info["id"]
     ov = read_overrides().get(i, {})
@@ -330,6 +364,11 @@ async def item(request):
 async def save(request):
     try:
         items = json.loads(await request.text())
+        for it in items:
+            n = re.sub(r"[^\w.\-]", "_", str(it.get("newid") or "").strip())
+            if n and n != str(it["id"]).strip():
+                rename_id(str(it["id"]).strip(), n)
+                it["id"] = n
         ov, feat = read_overrides(), read_featured()
         for it in items:
             i = str(it["id"]).strip()
