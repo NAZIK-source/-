@@ -146,16 +146,16 @@ button{{background:#0a6fd6;color:#fff;border:0;border-radius:8px;padding:9px 16p
 .msg{{background:#e8f5ec;border:1px solid #9fd4ae;padding:10px 14px;border-radius:8px;white-space:pre-wrap}}small{{color:#5d7088}}code{{background:#eef3f8;padding:1px 5px;border-radius:4px}}</style>
 <h1>Админка AquaPrice</h1><p><small>Товаров в каталоге: <b>{n}</b></small></p>{f'<p class=msg>{e(msg)}</p>' if msg else ''}
 <section><h2>1. Загрузить прайс (Excel .xlsx или CSV)</h2>
-<form method=post action=/upload enctype=multipart/form-data><input type=file name=file accept=".xlsx,.csv" required>
+<form method=post action=upload enctype=multipart/form-data><input type=file name=file accept=".xlsx,.csv" required>
 <p><small>Первая строка — заголовки: <code>Артикул, Название, Группа, Категория, Бренд, Цена, Остаток, Фото, Описание</code>. Нужен только «Артикул» и то, что меняете.
 Товары находятся по артикулу: цена и остаток обновятся, новые добавятся (для новых обязательны название, группа, категория).
 Цена указывается <b>без наценки</b>: сайт добавит её сам. Остаток: число; пусто = не показывать «в наличии».</small></p>
-<button>Загрузить</button> <a href="/template.csv">скачать шаблон</a></form></section>
-<section><h2>2. Фото товаров</h2><form method=post action=/photos enctype=multipart/form-data>
+<button>Загрузить</button> <a href="template.csv">скачать шаблон</a></form></section>
+<section><h2>2. Фото товаров</h2><form method=post action=photos enctype=multipart/form-data>
 <input type=file name=photos accept="image/*" multiple required><p><small>Файлы сохраняются в папку images. В прайсе в столбце «Фото» укажите <code>images/имя-файла.jpg</code>.</small></p><button>Загрузить фото</button></form></section>
-<section><h2>3. Хиты продаж и скидки</h2><form method=post action=/featured><textarea name=csv>{e(feat)}</textarea>
+<section><h2>3. Хиты продаж и скидки</h2><form method=post action=featured><textarea name=csv>{e(feat)}</textarea>
 <p><small>Формат: <code>артикул,hit,discount</code>. hit=1 — «Хит продаж», discount — процент скидки (например 10).</small></p><button>Сохранить</button></form></section>
-<section><h2>4. Опубликовать</h2><form method=post action=/rebuild><p><small>Пересобирает сайт с новыми данными. Занимает несколько секунд.</small></p><button>Пересобрать сайт</button></form></section>""")
+<section><h2>4. Опубликовать</h2><form method=post action=rebuild><p><small>Пересобирает сайт с новыми данными. Занимает несколько секунд.</small></p><button>Пересобрать сайт</button></form></section>""")
 
 
 @web.middleware
