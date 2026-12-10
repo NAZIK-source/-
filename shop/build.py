@@ -129,7 +129,7 @@ def load():
                 row["description"] = re.sub(r"\s*Фото ориентировочно\.?", "", row.get("description", ""))
             if row["category"] == "Смесители":  # делим по назначению
                 nl = row["name"].lower()
-                row["category"] = "Смесители для кухни" if "кухн" in nl else "Смесители для ванны" if "для ванны" in nl else "Смесители для умывальника"
+                row["category"] = "Смесители для кухни" if ("кухн" in nl or "кухон" in nl) else "Смесители для ванны" if "для ванны" in nl else "Смесители для умывальника"
             if row["category"] == "Вагонка":  # вагонка — это фасадные панели
                 row["group"] = "Фасадные панели"
             if (ov.get("image") or "").strip():
