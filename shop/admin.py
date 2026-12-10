@@ -168,7 +168,7 @@ async def auth(request: web.Request, handler):
         except Exception:
             ok = False
     if not ok:
-        return web.Response(status=401, headers={"WWW-Authenticate": 'Basic realm="AquaPrice admin"'})
+        return web.Response(status=401, text="Нужен логин и пароль. Обновите страницу и введите пароль администратора.", content_type="text/plain", headers={"WWW-Authenticate": 'Basic realm="AquaPrice admin", charset="UTF-8"'})
     return await handler(request)
 
 
