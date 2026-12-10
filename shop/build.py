@@ -109,9 +109,9 @@ def load():
             ov = OV.get(row["id"], {})
             if (ov.get("hidden") or "").strip() == "1":
                 continue
-            for k in ("price", "stock", "name"):
+            for k in ("price", "stock", "name", "group", "category", "brand", "description", "specs"):
                 if (ov.get(k) or "").strip() != "":
-                    row[k] = ov[k].strip()
+                    row[k] = "" if ov[k].strip() == "-" and k in ("brand", "description", "specs") else ov[k].strip()
             slug = row["id"] if DEMO else f"{slugify(row['name'])}-{row['id']}"
             if slug in seen:
                 continue
