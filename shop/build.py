@@ -70,9 +70,18 @@ def photos():
         return {r["id"]: r["image"] for r in csv.DictReader(f) if r.get("id") and r.get("image")}
 
 
+def overrides():
+    """overrides.csv: id,price,stock,name,image,hidden -- правки из админки; переживают повторный импорт прайсов."""
+    p = ROOT / "overrides.csv"
+    if not p.exists():
+        return {}
+    with open(p, encoding="utf-8-sig", newline="") as f:
+        return {r["id"]: r for r in csv.DictReader(f) if r.get("id")}
+
+
 def load():
     items, seen, feat = [], set(), featured()
-    PHOTOS = photos()
+    PHOTOS, OV = photos(), overrides()
     def rows():
         for name in ("catalog.csv", "extra.csv"):  # extra.csv: добавленные вручную товары, переживают импорт прайсов
             p = ROOT / name
@@ -85,6 +94,12 @@ def load():
             if not row.get("name"):
                 continue
             row = {k: (v or "").strip() for k, v in row.items()}
+            ov = OV.get(row["id"], {})
+            if (ov.get("hidden") or "").strip() == "1":
+                continue
+            for k in ("price", "stock", "name"):
+                if (ov.get(k) or "").strip() != "":
+                    row[k] = ov[k].strip()
             slug = row["id"] if DEMO else f"{slugify(row['name'])}-{row['id']}"
             if slug in seen:
                 continue
@@ -105,6 +120,8 @@ def load():
                 row["category"] = "Смесители для кухни" if "кухн" in nl else "Смесители для ванны" if "для ванны" in nl else "Смесители для умывальника"
             if row["category"] == "Вагонка":  # вагонка — это фасадные панели
                 row["group"] = "Фасадные панели"
+            if (ov.get("image") or "").strip():
+                row["image"] = ov["image"].strip()
             hit, disc = feat.get(row["id"], (False, 0))
             row["hit"], row["disc"] = hit, disc
             if disc and row["price"] and not row["old"]:  # скидка: зачёркиваем цену с наценкой, показываем сниженную

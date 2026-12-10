@@ -1,8 +1,10 @@
-"""Админка AquaPrice: загрузка прайса из Excel/CSV, фото, хиты и скидки, пересборка сайта.
+"""Админка AquaPrice: список товаров с правкой цены/наличия/фото, хиты и скидки, добавление товара, прайс Excel/CSV.
 Запуск:  ADMIN_PASSWORD=секрет python admin.py   (порт ADMIN_PORT, по умолчанию 8090)
 Сайт собирается в OUT_DIR (по умолчанию shop/dist). Вход: любой логин, пароль ADMIN_PASSWORD."""
 import base64
+import asyncio
 import csv
+import json
 import hmac
 import html
 import io
@@ -20,6 +22,9 @@ from aiohttp import web
 
 ROOT = Path(__file__).parent
 CATALOG, FEATURED, IMAGES = ROOT / "catalog.csv", ROOT / "featured.csv", ROOT / "images"
+EXTRA, OVERRIDES, PHOTOS = ROOT / "extra.csv", ROOT / "overrides.csv", ROOT / "photos.csv"
+MARKUP = float(os.environ.get("MARKUP", "1.3"))
+OV_FIELDS = ["id", "price", "stock", "name", "image", "hidden"]
 PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 FIELDS = ["id", "group", "category", "brand", "name", "price", "old_price", "stock", "image", "description", "specs", "source_price"]
 # заголовки столбцов в файле (рус/англ) -> поле каталога
@@ -136,26 +141,130 @@ def merge(rows: list[dict], upload: list[dict]) -> tuple[int, int, list[str]]:
     return upd, new, errs
 
 
-def page(body: str, msg: str = "") -> web.Response:
-    n = len(load_catalog()) if CATALOG.exists() else 0
-    feat = FEATURED.read_text(encoding="utf-8-sig") if FEATURED.exists() else "id,hit,discount\n"
-    return web.Response(content_type="text/html", text=f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Админка AquaPrice</title><style>body{{font:15px system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#16283c}}
-h1{{margin:0 0 4px}}section{{border:1px solid #d8e2ee;border-radius:12px;padding:16px;margin:16px 0}}h2{{margin:0 0 8px;font-size:1.1rem}}
-button{{background:#0a6fd6;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}}textarea{{width:100%;height:160px;font:13px monospace}}
-.msg{{background:#e8f5ec;border:1px solid #9fd4ae;padding:10px 14px;border-radius:8px;white-space:pre-wrap}}small{{color:#5d7088}}code{{background:#eef3f8;padding:1px 5px;border-radius:4px}}</style>
-<h1>Админка AquaPrice</h1><p><small>Товаров в каталоге: <b>{n}</b></small></p>{f'<p class=msg>{e(msg)}</p>' if msg else ''}
-<section><h2>1. Загрузить прайс (Excel .xlsx или CSV)</h2>
-<form method=post action=upload enctype=multipart/form-data><input type=file name=file accept=".xlsx,.csv" required>
-<p><small>Первая строка — заголовки: <code>Артикул, Название, Группа, Категория, Бренд, Цена, Остаток, Фото, Описание</code>. Нужен только «Артикул» и то, что меняете.
-Товары находятся по артикулу: цена и остаток обновятся, новые добавятся (для новых обязательны название, группа, категория).
-Цена указывается <b>без наценки</b>: сайт добавит её сам. Остаток: число; пусто = не показывать «в наличии».</small></p>
-<button>Загрузить</button> <a href="template.csv">скачать шаблон</a></form></section>
-<section><h2>2. Фото товаров</h2><form method=post action=photos enctype=multipart/form-data>
-<input type=file name=photos accept="image/*" multiple required><p><small>Файлы сохраняются в папку images. В прайсе в столбце «Фото» укажите <code>images/имя-файла.jpg</code>.</small></p><button>Загрузить фото</button></form></section>
-<section><h2>3. Хиты продаж и скидки</h2><form method=post action=featured><textarea name=csv>{e(feat)}</textarea>
-<p><small>Формат: <code>артикул,hit,discount</code>. hit=1 — «Хит продаж», discount — процент скидки (например 10).</small></p><button>Сохранить</button></form></section>
-<section><h2>4. Опубликовать</h2><form method=post action=rebuild><p><small>Пересобирает сайт с новыми данными. Занимает несколько секунд.</small></p><button>Пересобрать сайт</button></form></section>""")
+
+def read_csv(p: Path) -> list[dict]:
+    if not p.exists():
+        return []
+    with open(p, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def read_overrides() -> dict:
+    return {r["id"]: r for r in read_csv(OVERRIDES) if r.get("id")}
+
+
+def write_overrides(ov: dict) -> None:
+    with open(OVERRIDES, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=OV_FIELDS, extrasaction="ignore")
+        w.writeheader()
+        for r in ov.values():
+            if any((r.get(k) or "") != "" for k in OV_FIELDS[1:]):
+                w.writerow({k: r.get(k, "") for k in OV_FIELDS})
+
+
+def read_featured() -> dict:
+    out = {}
+    for r in read_csv(FEATURED):
+        if r.get("id"):
+            out[r["id"].strip()] = ((r.get("hit") or "").strip() in ("1", "да", "yes"), int(float(r.get("discount") or 0)))
+    return out
+
+
+def write_featured(f: dict) -> None:
+    with open(FEATURED, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["id", "hit", "discount"])
+        for i, (hit, disc) in f.items():
+            if hit or disc:
+                w.writerow([i, 1 if hit else "", disc or ""])
+
+
+def products() -> list[dict]:
+    ov, feat = read_overrides(), read_featured()
+    photos = {r["id"]: r["image"] for r in read_csv(PHOTOS) if r.get("id") and r.get("image")}
+    out, seen = [], set()
+    for r in read_csv(CATALOG) + read_csv(EXTRA):
+        i = (r.get("id") or "").strip()
+        if not i or i in seen or not r.get("name"):
+            continue
+        seen.add(i)
+        o = ov.get(i, {})
+        hit, disc = feat.get(i, (False, 0))
+        out.append({"id": i, "name": o.get("name") or r["name"], "cat": f'{r.get("group", "")} / {r.get("category", "")}',
+                    "price": o.get("price") or r.get("price") or "", "stock": o.get("stock") or r.get("stock") or "",
+                    "image": o.get("image") or photos.get(i) or r.get("image") or "", "hidden": o.get("hidden") == "1",
+                    "hit": hit, "disc": disc})
+    return out
+
+
+async def run_build() -> str:
+    r = await asyncio.to_thread(subprocess.run, [sys.executable, str(ROOT / "build.py")], capture_output=True, text=True, cwd=ROOT, timeout=300)
+    return ("ok" if r.returncode == 0 else "Ошибка сборки: " + (r.stdout + r.stderr)[-800:])
+
+
+PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Админка AquaPrice</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:0;color:#16283c;background:#f4f7fb}
+.top{position:sticky;top:0;background:#fff;border-bottom:1px solid #d8e2ee;padding:10px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;z-index:5}
+.top h1{font-size:1.1rem;margin:0 8px 0 0}input,select{font:inherit;padding:7px 9px;border:1px solid #c5d2e0;border-radius:8px}
+button,.btn{background:#0a6fd6;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none}button.sec{background:#e6eef7;color:#16283c}
+button:disabled{opacity:.5;cursor:default}.wrap{padding:12px 16px;max-width:1300px;margin:0 auto}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}th,td{padding:6px 8px;border-bottom:1px solid #e6edf5;text-align:left;vertical-align:middle}
+th{background:#eef3f8;font-size:.82rem}td.n{min-width:240px}td.n small{color:#5d7088}
+td img{width:48px;height:48px;object-fit:contain;background:#fff;border:1px solid #e1e8f0;border-radius:6px;display:block}
+td input[type=number]{width:96px}td input.d{width:60px}tr.ch{background:#fff8dc}tr.hid td:not(.k){opacity:.45}
+#msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#16283c;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:9;max-width:90vw}
+dialog{border:0;border-radius:12px;padding:18px;max-width:420px;width:92vw}dialog label{display:block;margin:8px 0 2px;font-size:.85rem;color:#5d7088}dialog input,dialog select{width:100%;box-sizing:border-box}
+details{margin:18px 0;background:#fff;border:1px solid #d8e2ee;border-radius:10px;padding:10px 14px}summary{cursor:pointer;font-weight:600}small{color:#5d7088}
+</style>
+<div class=top><h1>Админка AquaPrice</h1><input id=q placeholder="Поиск: название или артикул" size=26><select id=c><option value="">Все разделы</option></select>
+<span style="flex:1"></span><span id=cnt style="color:#5d7088"></span><button class=sec onclick="add.showModal()">+ Добавить товар</button><button id=save onclick="save()" disabled>Сохранить и опубликовать</button></div>
+<div class=wrap><table><thead><tr><th>Фото<th>Товар<th>Закупка, ₸<th>На сайте<th>Наличие<th>Хит<th>Скидка %<th>Скрыть</tr></thead><tbody id=tb></tbody></table>
+<p><small>Цена закупки — без наценки, сайт добавляет её сам (+__PCT__%). Жёлтые строки изменены, нажмите «Сохранить и опубликовать»: сайт обновится сам за несколько секунд.</small></p>
+<details><summary>Загрузить прайс Excel / CSV или несколько фото сразу</summary>
+<form method=post action=upload enctype=multipart/form-data><p><b>Прайс (.xlsx или .csv)</b><br><small>Заголовки: Артикул, Название, Группа, Категория, Бренд, Цена, Остаток, Фото, Описание. <a href="template.csv">скачать шаблон</a></small></p><input type=file name=file accept=".xlsx,.csv" required> <button>Загрузить</button></form><hr>
+<form method=post action=photos enctype=multipart/form-data><p><b>Фото пачкой</b> <small>(кладутся в папку images; имя файла укажите в прайсе в столбце «Фото» как images/имя.jpg)</small></p><input type=file name=photos accept="image/*" multiple required> <button>Загрузить фото</button></form></details></div>
+<dialog id=add><form onsubmit="return addp(event)"><b>Новый товар</b>
+<label>Название</label><input id=an required><label>Раздел</label><select id=ag><option>Сантехника<option>Мебель для ванной<option>Террасные доски<option>Бамбуковые панели<option>Фасадные панели<option>Комплектующие</select>
+<label>Категория (например: Раковины)</label><input id=ac required><label>Цена закупки, ₸ (можно пусто — «по запросу»)</label><input id=ap type=number min=0><label>Фото (можно позже)</label><input id=af type=file accept="image/*">
+<p><button>Добавить</button> <button type=button class=sec onclick="add.close()">Отмена</button></p></form></dialog><div id=msg></div>
+<script>
+const D=__DATA__,M=__MARKUP__,ch={};let rows=[];
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const site=p=>p===''||isNaN(p)?'по запросу':(v=>(v<100?Math.round(v):Math.round(v/10)*10).toLocaleString('ru'))(p*M)+' ₸';
+const cats=[...new Set(D.map(p=>p.cat))].sort();$('c').innerHTML+=cats.map(c=>`<option>${esc(c)}</option>`).join('');
+function img(p){return p.image?'img/'+encodeURI(p.image.replace(/^images\\//,'')):''}
+function render(){const q=$('q').value.toLowerCase(),c=$('c').value;let n=0;
+$('tb').innerHTML=D.map((p,i)=>{const s=(p.name+' '+p.id).toLowerCase().includes(q)&&(!c||p.cat==c);if(!s)return'';n++;
+return `<tr data-i=${i} class="${ch[p.id]?'ch':''} ${p.hidden?'hid':''}"><td class=k>${p.image?`<img src="${img(p)}" loading=lazy>`:'<img alt="">'}<label style="font-size:.75rem;color:#0a6fd6;cursor:pointer">фото<input type=file hidden accept="image/*" onchange="photo(${i},this)"></label>
+<td class=n><b>${esc(p.name)}</b><br><small>${esc(p.id)} · ${esc(p.cat)}</small>
+<td><input type=number min=0 value="${p.price}" oninput="ed(${i},'price',this.value)">
+<td id=s${i}>${site(p.price)}
+<td><input type=number min=0 class=d value="${p.stock}" placeholder="—" oninput="ed(${i},'stock',this.value)">
+<td class=k><input type=checkbox ${p.hit?'checked':''} onchange="ed(${i},'hit',this.checked)">
+<td class=k><input type=number min=0 max=90 class=d value="${p.disc||''}" oninput="ed(${i},'disc',this.value)">
+<td class=k><input type=checkbox ${p.hidden?'checked':''} onchange="ed(${i},'hidden',this.checked)"></tr>`}).join('');$('cnt').textContent=n+' из '+D.length}
+function ed(i,k,v){const p=D[i];p[k]=(k=='hit'||k=='hidden')?v:(k=='disc'?(+v||0):v);ch[p.id]=p;$('save').disabled=false;$('save').textContent='Сохранить и опубликовать ('+Object.keys(ch).length+')';
+const r=document.querySelector(`tr[data-i="${i}"]`);r.classList.add('ch');if(k=='hidden')r.classList.toggle('hid',v);if(k=='price')$('s'+i).textContent=site(v)}
+function msg(t,ms=4000){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m.t);m.t=setTimeout(()=>m.style.display='none',ms)}
+async function save(){$('save').disabled=true;msg('Сохраняю и обновляю сайт…',60000);
+try{const r=await fetch('save',{method:'POST',body:JSON.stringify(Object.values(ch))});const j=await r.json();
+if(j.ok){for(const k in ch)delete ch[k];$('save').textContent='Сохранить и опубликовать';render();msg('Готово: сайт обновлён',5000)}else{msg(j.msg||'Ошибка',9000);$('save').disabled=false}}catch(e){msg('Нет связи с сервером',6000);$('save').disabled=false}}
+async function photo(i,inp){const f=inp.files[0];if(!f)return;const p=D[i],fd=new FormData();fd.append('file',f);msg('Загружаю фото…',30000);
+const r=await fetch('photo/'+encodeURIComponent(p.id),{method:'POST',body:fd});const j=await r.json();if(j.ok){p.image=j.image;ch[p.id]=p;$('save').disabled=false;$('save').textContent='Сохранить и опубликовать ('+Object.keys(ch).length+')';render();msg('Фото загружено. Нажмите «Сохранить и опубликовать»')}else msg(j.msg||'Ошибка фото',6000)}
+async function addp(e){e.preventDefault();const fd=new FormData();fd.append('name',$('an').value);fd.append('group',$('ag').value);fd.append('category',$('ac').value);fd.append('price',$('ap').value);if($('af').files[0])fd.append('file',$('af').files[0]);
+msg('Добавляю товар…',60000);const r=await fetch('add',{method:'POST',body:fd});const j=await r.json();if(j.ok){location.reload()}else msg(j.msg||'Ошибка',8000);return false}
+$('q').oninput=render;$('c').onchange=render;render();
+</script>"""
+
+
+async def page_main(request):
+    html_ = PAGE.replace("__DATA__", json.dumps(products(), ensure_ascii=False).replace("</", "<\\/")).replace("__MARKUP__", str(MARKUP)).replace("__PCT__", str(round((MARKUP - 1) * 100)))
+    return web.Response(content_type="text/html", text=html_)
+
+
+def msg_page(msg: str) -> web.Response:
+    return web.Response(content_type="text/html", text=f'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:15px system-ui;max-width:700px;margin:30px auto;padding:0 16px"><p style="white-space:pre-wrap;background:#e8f5ec;border:1px solid #9fd4ae;padding:12px;border-radius:8px">{e(msg)}</p><p><a href="./">← назад в админку</a></p>')
 
 
 @web.middleware
@@ -172,8 +281,76 @@ async def auth(request: web.Request, handler):
     return await handler(request)
 
 
-async def index(request):
-    return page("")
+def save_photo(data: bytes, filename: str, tag: str) -> str:
+    IMAGES.mkdir(exist_ok=True)
+    ext = Path(filename or "x.jpg").suffix.lower()
+    ext = ext if ext in (".jpg", ".jpeg", ".png", ".webp") else ".jpg"
+    name = f"adm-{re.sub(r'[^A-Za-z0-9_-]', '_', tag)[:40]}-{int(time.time())}{ext}"
+    (IMAGES / name).write_bytes(data)
+    return f"images/{name}"
+
+
+async def img(request):
+    p = (IMAGES / request.match_info["name"]).resolve()
+    if IMAGES.resolve() not in p.parents or not p.is_file():
+        raise web.HTTPNotFound()
+    return web.FileResponse(p)
+
+
+async def save(request):
+    try:
+        items = json.loads(await request.text())
+        ov, feat = read_overrides(), read_featured()
+        for it in items:
+            i = str(it["id"]).strip()
+            o = ov.setdefault(i, {"id": i})
+            for k in ("price", "stock"):
+                v = num(str(it.get(k, "")))
+                o[k] = v
+            o["image"] = it.get("image", "") if it.get("image", "").startswith("images/adm-") else o.get("image", "")
+            o["hidden"] = "1" if it.get("hidden") else ""
+            feat[i] = (bool(it.get("hit")), max(0, min(90, int(float(it.get("disc") or 0)))))
+        write_overrides(ov)
+        write_featured(feat)
+    except Exception as ex:
+        return web.json_response({"ok": False, "msg": f"Ошибка: {ex}"})
+    res = await run_build()
+    return web.json_response({"ok": res == "ok", "msg": res})
+
+
+async def photo(request):
+    f = await (await request.multipart()).next()
+    data = bytes(await f.read(decode=False))
+    if not f.filename or not re.search(r"\.(jpe?g|png|webp)$", f.filename, re.I) or len(data) < 100:
+        return web.json_response({"ok": False, "msg": "Нужен файл JPG, PNG или WEBP"})
+    return web.json_response({"ok": True, "image": save_photo(data, f.filename, request.match_info["id"])})
+
+
+async def add(request):
+    form = {}
+    data = filename = None
+    reader = await request.multipart()
+    while (part := await reader.next()) is not None:
+        if part.name == "file":
+            filename, data = part.filename, bytes(await part.read(decode=False))
+        else:
+            form[part.name] = (await part.text()).strip()
+    if not form.get("name") or not form.get("category"):
+        return web.json_response({"ok": False, "msg": "Нужны название и категория"})
+    pid = f"NEW-{int(time.time())}"
+    row = {k: "" for k in FIELDS}
+    row.update(id=pid, group=form.get("group", ""), category=form["category"], name=form["name"], price=num(form.get("price", "")))
+    if data and filename and len(data) > 100:
+        row["image"] = save_photo(data, filename, pid)
+    rows = read_csv(EXTRA)
+    new = not EXTRA.exists()
+    with open(EXTRA, "a", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=FIELDS, extrasaction="ignore")
+        if new or not rows:
+            w.writeheader()
+        w.writerow(row)
+    res = await run_build()
+    return web.json_response({"ok": res == "ok", "msg": res})
 
 
 async def upload(request):
@@ -183,9 +360,10 @@ async def upload(request):
     try:
         upd, new, errs = merge(rows, read_table(f.filename or "x.csv", bytes(data)))
     except Exception as ex:
-        return page("", f"Ошибка: {ex}")
+        return msg_page(f"Ошибка: {ex}")
     save_catalog(rows)
-    return page("", f"Готово. Обновлено: {upd}, добавлено: {new}." + (("\nПредупреждения:\n" + "\n".join(errs[:20])) if errs else "") + "\nНе забудьте нажать «Пересобрать сайт».")
+    res = await run_build()
+    return msg_page(f"Готово. Обновлено: {upd}, добавлено: {new}. " + ("Сайт обновлён." if res == "ok" else res) + (("\nПредупреждения:\n" + "\n".join(errs[:20])) if errs else ""))
 
 
 async def photos(request):
@@ -197,32 +375,18 @@ async def photos(request):
             name = re.sub(r"[^\w.\-]", "_", Path(part.filename).name)
             (IMAGES / name).write_bytes(bytes(await part.read(decode=False)))
             n += 1
-    return page("", f"Загружено фото: {n}.")
-
-
-async def featured(request):
-    text = (await request.post()).get("csv", "")
-    rows = list(csv.reader(io.StringIO(text)))
-    if not rows or [c.strip() for c in rows[0][:3]] != ["id", "hit", "discount"]:
-        return page("", "Ошибка: первая строка должна быть id,hit,discount")
-    FEATURED.write_text(text.strip() + "\n", encoding="utf-8-sig")
-    return page("", "Хиты и скидки сохранены. Нажмите «Пересобрать сайт».")
-
-
-async def rebuild(request):
-    r = subprocess.run([sys.executable, str(ROOT / "build.py")], capture_output=True, text=True, cwd=ROOT, timeout=300)
-    return page("", ("Сайт пересобран.\n" if r.returncode == 0 else "Ошибка сборки:\n") + (r.stdout + r.stderr)[-1500:])
+    return msg_page(f"Загружено фото: {n}. Чтобы они появились на товарах, укажите их в прайсе (столбец «Фото») или нажмите «фото» у нужной строки.")
 
 
 async def template(request):
-    return web.Response(text="﻿Артикул,Название,Группа,Категория,Бренд,Цена,Остаток,Фото,Описание\nUN-001,Унитаз пример,Сантехника,Унитазы,Vetrola,50000,5,images/un-001.jpg,Описание товара\n",
+    return web.Response(text="﻿Артикул,Название,Группа,Категория,Бренд,Цена,Остаток,Фото,Описание\nUN-001,Унитаз пример,Сантехника,Унитазы,Brand,50000,5,images/un-001.jpg,Описание\n",
                         content_type="text/csv", headers={"Content-Disposition": 'attachment; filename="aquaprice-template.csv"'})
 
 
 def make_app() -> web.Application:
     app = web.Application(middlewares=[auth], client_max_size=64 * 1024 * 1024)
-    app.add_routes([web.get("/", index), web.post("/upload", upload), web.post("/photos", photos), web.post("/featured", featured),
-                    web.post("/rebuild", rebuild), web.get("/template.csv", template)])
+    app.add_routes([web.get("/", page_main), web.get("/img/{name:.+}", img), web.post("/save", save), web.post("/photo/{id}", photo),
+                    web.post("/add", add), web.post("/upload", upload), web.post("/photos", photos), web.get("/template.csv", template)])
     return app
 
 
