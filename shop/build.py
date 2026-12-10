@@ -4,6 +4,8 @@
 """
 import i18n
 import seo_texts
+import blog_texts
+from urllib.parse import quote
 import csv
 import html
 import json
@@ -187,7 +189,7 @@ def head(title, desc, path, extra=""):
 
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
-    nav += f'<a class="salelink" href="/sale/">Акции</a>'
+    nav += f'<a class="salelink" href="/sale/">Акции</a><a href="/komplekty/">Комплекты</a><a href="/calculator/">Калькулятор</a>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
@@ -200,8 +202,9 @@ def header(groups):
 def footer():
     return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
-<div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}</div>
+<div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}<a href="/komplekty/">Готовые комплекты</a><a href="/calculator/">Калькуляторы</a><a href="/blog/">Полезные советы</a></div>
 </div></footer>
+<nav class="mbar"><a href="/">🏠<span>Главная</span></a><a href="/#cats">🗂<span>Каталог</span></a><a href="/cart/">🛒<span>Корзина <b class="cc2">0</b></span></a><a href="{e(WHATSAPP)}" target="_blank" rel="noopener">💬<span>WhatsApp</span></a></nav>
 <a class="wafab" href="{e(WHATSAPP)}" aria-label="Написать в WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.5c0 2.4.7 4.7 1.9 6.6L3 29l7.1-1.9c1.9 1 4 1.6 6.2 1.6h0c7 0 12.7-5.600 12.7-12.500S23 3 16 3zm0 22.800c-1.900 0-3.800-.5-5.400-1.500l-.4-.2-4.200 1.100 1.100-4.100-.3-.4c-1.100-1.700-1.700-3.700-1.700-5.700C5.100 9.600 10 4.900 16 4.900s10.900 4.700 10.900 10.600S22 25.800 16 25.800zm6-7.900c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.200-.2.300-.8 1-1 1.200-.2.200-.4.200-.7.100-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.200-.2-.3 0-.5.100-.7l.5-.5c.1-.2.2-.3.300-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.700-1-2.300-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400-.3.300-1.100 1.100-1.100 2.600s1.100 3 1.300 3.200c.2.200 2.200 3.300 5.300 4.600.7.300 1.300.5 1.800.7.700.2 1.400.2 2 .1.600-.1 1.900-.8 2.200-1.500.3-.7.300-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
 <script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}",wa:{json.dumps(WHATSAPP)}}}</script><script src="/static/app.js"></script></body></html>"""
 
@@ -335,6 +338,48 @@ def product_page(p, groups, rel, cross=()):
 <h2>Похожие товары</h2><div class="grid">{"".join(card(x) for x in rel)}</div><div id="rv"></div>""" + footer())
 
 
+def build_kits(items):
+    """Готовые комплекты для ванной: тумба с раковиной + зеркало + смеситель + унитаз, три ценовых уровня."""
+    cats = (("Тумбы с раковиной", "Тумба с раковиной"), ("Зеркала", "Зеркало"), ("Смесители для умывальника", "Смеситель"), ("Унитазы", "Унитаз"))
+    pools = [(label, sorted([p for p in items if p["category"] == c and p["rep"] and p["image"] and p["price"]], key=lambda p: p["price"])) for c, label in cats]
+    if any(len(pl) < 3 for _, pl in pools):
+        return []
+    out = []
+    for name, q, tag in (("Эконом", .15, "Бюджетный вариант"), ("Стандарт", .5, "Оптимальное сочетание"), ("Премиум", .85, "Максимум комфорта")):
+        its = [(label, pl[int((len(pl) - 1) * q)]) for label, pl in pools]
+        out.append({"name": name, "tag": tag, "items": its, "total": sum(p["price"] for _, p in its)})
+    return out
+
+
+def kit_card(k):
+    rows = "".join(f'<a class="ki" href="{p["url"]}"><img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}"><span><small>{e(label)}</small>{e(p["name"])}</span><b>{money(p["price"])}</b></a>' for label, p in k["items"])
+    ids = ",".join(p["id"] for _, p in k["items"])
+    txt = f"Здравствуйте! Интересует комплект для ванной «{k['name']}»: " + "; ".join(f"{p['name']} (арт. {p['id']})" for _, p in k["items"]) + f". Итого {money(k['total'])}."
+    sep = "&" if "?" in WHATSAPP else "?"
+    return (f'<article class="kit"><div class="kh"><h3>Комплект «{e(k["name"])}»</h3><small>{e(k["tag"])}</small></div>{rows}'
+            f'<div class="kt"><span>Итого</span><b>{money(k["total"])}</b></div>'
+            f'<div class="ka"><button class="btn" type="button" data-addset="{e(ids)}">В корзину весь комплект</button>'
+            f'<a class="btn alt" target="_blank" rel="noopener" href="{e(WHATSAPP)}{sep}text={quote(txt)}">Узнать в WhatsApp</a></div></article>')
+
+
+def article_page(a):
+    secs = "".join(f"<h2>{e(h)}</h2>" + "".join(f"<p>{e(x)}</p>" for x in ps) for h, ps in a["sections"])
+    links = "".join(f'<li><a href="{u}">{e(t)}</a></li>' for t, u in a["links"])
+    return f"<article class=\"page\"><h1>{e(a['title'])}</h1><p class=\"mut\">{a['date']}</p><p>{e(a['intro'])}</p>{secs}<h2>Полезные ссылки</h2><ul>{links}</ul></article>"
+
+
+def calc_form(kind):
+    if kind == "terrace":
+        return """<div class="calc" id="calc-terrace"><div class="cf"><label>Длина террасы, м<input id="ct-a" type="number" min="0.5" step="0.1" value="5"></label><label>Ширина террасы, м<input id="ct-b" type="number" min="0.5" step="0.1" value="4"></label></div>
+<label>Террасная доска<select id="ct-board"></select></label><label>Цвет<select id="ct-color"></select></label><label>Лага<select id="ct-lag"></select></label>
+<div class="cf"><label>Шаг лаг<select id="ct-step"><option value="0.3">30 см</option><option value="0.4" selected>40 см</option><option value="0.5">50 см</option></select></label><label>Запас материала<select id="ct-res"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.15">15%</option></select></label></div>
+<div id="ct-out" class="cout"></div></div>"""
+    return """<div class="calc" id="calc-panels"><div class="cf"><label>Ширина стены, м<input id="cp-a" type="number" min="0.5" step="0.1" value="4"></label><label>Высота стены, м<input id="cp-b" type="number" min="0.5" step="0.1" value="2.7"></label></div>
+<label>Окна и двери (вычесть), м²<input id="cp-open" type="number" min="0" step="0.1" value="0"></label>
+<label>Панель<select id="cp-panel"></select></label><label>Запас материала<select id="cp-res"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.15">15%</option></select></label>
+<div id="cp-out" class="cout"></div></div>"""
+
+
 def main():
     items = load()
     if DEMO:
@@ -441,6 +486,10 @@ def main():
                 hits.append(lst.pop(0))
             k += 1
     sales = [p for p in items if p["old"] and p["rep"]][:16]
+    kits = build_kits(items)
+    kits_home = f'<h2>Готовые комплекты для ванной</h2><div class="kits">{"".join(kit_card(k) for k in kits)}<p class="mut"><a href="/komplekty/">Все комплекты</a></p></div>' if kits else ""
+    calc_home = '<h2>Калькуляторы материалов</h2><div class="calcband"><a class="cb" href="/calculator/terrasnaya-doska/"><b>Террасная доска</b><span>Посчитайте доску, лаги и крепёж по размерам террасы</span></a><a class="cb" href="/calculator/stenovye-paneli/"><b>Стеновые панели</b><span>Сколько панелей нужно на вашу стену</span></a></div>'
+    blog_home = '<h2>Полезные советы</h2><div class="blogrow">' + "".join(f'<a class="bl" href="/blog/{a["slug"]}/"><b>{e(a["title"])}</b></a>' for a in blog_texts.ARTICLES[:3]) + '</div><p class="mut"><a href="/blog/">Все статьи</a></p>'
     names = ", ".join(g.lower() for g in groups)
     slides = [("images/slide-1.jpg", "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог"),
               ("images/slide-2.jpg", "Мебель для ванной", "Тумбы с раковиной, зеркала с LED-подсветкой", "/catalog/mebel-dlya-vannoy/", "Смотреть"),
@@ -473,7 +522,7 @@ def main():
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
           + header(groups) + f'{slider}{marquee}'
-          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + footer())
+          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + kits_home + calc_home + blog_home + footer())
     seen_v, sale_items = set(), []
     for p in items:
         if p["old"] and id(p["vars"][0]) not in seen_v:
@@ -510,6 +559,28 @@ def main():
 <button class="btn" type="submit">Отправить заявку</button><p id="msg"></p></form>""" + footer())
     write("/search/", head(f"Поиск | {SHOP}", "Поиск по каталогу", "/search/", '<meta name="robots" content="noindex">') + header(groups)
           + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + footer())
+
+    # --- комплекты, калькуляторы, статьи ---
+    if kits:
+        write("/komplekty/", head(f"Готовые комплекты для ванной — {SHOP}", "Готовые комплекты для ванной комнаты: тумба с раковиной, зеркало, смеситель и унитаз. Три ценовых уровня. Алматы.", "/komplekty/") + header(groups)
+              + crumbs([("Комплекты", None)]) + f'<h1>Готовые комплекты для ванной</h1><p class="mut">Собрали сочетания из каталога на три бюджета: тумба с раковиной, зеркало, смеситель и унитаз. Цены актуальны на сегодня, наличие уточняйте у менеджера.</p><div class="kits">{"".join(kit_card(k) for k in kits)}</div>' + footer())
+        urls.append("/komplekty/")
+    write("/calculator/", head(f"Калькуляторы материалов — {SHOP}", "Калькуляторы расхода террасной доски и стеновых панелей: количество, комплектующие и примерная стоимость.", "/calculator/") + header(groups)
+          + crumbs([("Калькуляторы", None)]) + '<h1>Калькуляторы материалов</h1><div class="calcband"><a class="cb" href="/calculator/terrasnaya-doska/"><b>Террасная доска</b><span>Количество доски, лаг и крепежа по размерам террасы</span></a><a class="cb" href="/calculator/stenovye-paneli/"><b>Стеновые панели</b><span>Сколько панелей нужно на вашу стену</span></a></div>' + footer())
+    write("/calculator/terrasnaya-doska/", head(f"Калькулятор террасной доски — расчёт доски, лаг и крепежа | {SHOP}", "Рассчитайте, сколько террасной доски, лаг и крепежа нужно на вашу террасу. Примерная стоимость и заказ в WhatsApp.", "/calculator/terrasnaya-doska/") + header(groups)
+          + crumbs([("Калькуляторы", "/calculator/"), ("Террасная доска", None)]) + '<h1>Калькулятор террасной доски</h1><p class="mut">Введите размеры террасы и выберите доску, и мы посчитаем количество материала и примерную стоимость. Расчёт приблизительный, точный подтвердит менеджер.</p>' + calc_form("terrace") + footer())
+    write("/calculator/stenovye-paneli/", head(f"Калькулятор стеновых панелей — сколько панелей нужно | {SHOP}", "Рассчитайте, сколько стеновых панелей нужно на вашу стену. Примерная стоимость и заказ в WhatsApp.", "/calculator/stenovye-paneli/") + header(groups)
+          + crumbs([("Калькуляторы", "/calculator/"), ("Стеновые панели", None)]) + '<h1>Калькулятор стеновых панелей</h1><p class="mut">Введите размеры стены и выберите панель. Расчёт приблизительный, профили и клей подберёт менеджер.</p>' + calc_form("panels") + footer())
+    urls += ["/calculator/", "/calculator/terrasnaya-doska/", "/calculator/stenovye-paneli/"]
+    write("/blog/", head(f"Полезные советы — {SHOP}", "Статьи о выборе сантехники, мебели для ванной, террасной доски и стеновых панелей.", "/blog/") + header(groups)
+          + crumbs([("Полезные советы", None)]) + '<h1>Полезные советы</h1><div class="blogrow">' + "".join(f'<a class="bl" href="/blog/{a["slug"]}/"><b>{e(a["title"])}</b><span>{e(a["desc"])}</span></a>' for a in blog_texts.ARTICLES) + '</div>' + footer())
+    urls.append("/blog/")
+    for a in blog_texts.ARTICLES:
+        ld = {"@context": "https://schema.org", "@type": "Article", "headline": a["title"], "description": a["desc"], "datePublished": a["date"], "inLanguage": "ru",
+              "author": {"@type": "Organization", "name": SHOP}, "publisher": {"@type": "Organization", "name": SHOP}, "mainEntityOfPage": f"{SITE_URL}/blog/{a['slug']}/"}
+        write(f"/blog/{a['slug']}/", head(f"{a['title']} | {SHOP}", a["desc"], f"/blog/{a['slug']}/", f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>') + header(groups)
+              + crumbs([("Полезные советы", "/blog/"), (a["title"], None)]) + article_page(a) + footer())
+        urls.append(f"/blog/{a['slug']}/")
 
     compact = [{"i": p["id"], "n": p["name"], "p": p["price"], "u": p["url"], "g": CAT_ICONS.get(p["category"]) or ICONS.get(p["group"], "📦"), "im": ("/" + p["image"]) if p["image"] else "", "b": p["brand"], "c": p["category"], "r": 1 if p["rep"] else 0, "vl": p["vlabel"], "sp": [list(x) for x in p["specs"]]} for p in items]
     (OUT / "products.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

@@ -9,9 +9,10 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp
 /* корзина */
 function getCart(){try{return JSON.parse(localStorage.getItem("cart")||"{}")}catch(e){return{}}}
 function setCart(c){try{localStorage.setItem("cart",JSON.stringify(c))}catch(e){}badge()}
-function badge(){var n=0,c=getCart();for(var k in c)n+=c[k];$("#cc").textContent=n}
+function badge(){var n=0,c=getCart();for(var k in c)n+=c[k];$("#cc").textContent=n;$$(".cc2").forEach(function(x){x.textContent=n})}
 badge();
 document.addEventListener("click",function(ev){
+ var st=ev.target.closest("[data-addset]");if(st){var cc=getCart();st.dataset.addset.split(",").forEach(function(i){cc[i]=(cc[i]||0)+1});setCart(cc);var tt=st.textContent;st.textContent="✓ Добавлено";setTimeout(function(){st.textContent=tt},1400);return}
  var b=ev.target.closest("[data-add]");if(!b)return;
  var q=b.dataset.qty?Math.max(1,parseInt($(b.dataset.qty).value)||1):1,c=getCart();
  c[b.dataset.add]=(c[b.dataset.add]||0)+q;setCart(c);
@@ -174,4 +175,54 @@ var lb=$("#lang");if(lb)lb.textContent=L==="kz"?"РУС":"ҚАЗ";
 if(L==="kz"){document.documentElement.lang="kk";fetch(R+"i18n-kz.json").then(function(r){return r.json()}).then(function(j){
  D=j.d;RE=j.r.map(function(x){return[new RegExp(x[0]),x[1].replace(/\\(\d)/g,"$$$1")]});tr(document.body);
  var busy=false;new MutationObserver(function(ms){if(busy)return;busy=true;setTimeout(function(){busy=false;tr(document.body)},50)}).observe(document.body,{childList:true,subtree:true})}).catch(function(){})}
+
+/* калькуляторы материалов */
+function nm(x){return parseFloat(String(x).replace(",","."))}
+function dm(n){var m=n.match(/(\d+(?:[.,]\d+)?)\s*[×xх]\s*(\d+(?:[.,]\d+)?)(?:\s*[×xх]\s*(\d+(?:[.,]\d+)?))?\s*(мм|м)?/i);if(!m)return null;
+ var a=nm(m[1]),b=nm(m[2]),c=m[3]?nm(m[3]):null,u=(m[4]||"").toLowerCase();return{a:a,b:b,c:c,u:u}}
+function up(x){return Math.ceil(x-1e-9)}
+function waLink(t){var w=SH.wa||"https://wa.me/";return w+(w.indexOf("?")>-1?"&":"?")+"text="+encodeURIComponent(t)}
+function rowsHtml(rows,tot,note){return'<table class="ctab">'+rows.map(function(r){return'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join("")+'<tr class="tot"><td>Итого'+(note?' <small>('+note+')</small>':'')+'</td><td>'+(tot?money(tot):"по запросу")+'</td></tr></table>'}
+function waText(title,lines,tot){return"Здравствуйте! Расчёт на сайте AquaPrice ("+title+"):\n"+lines.join("\n")+(tot?"\nПримерная сумма: "+money(tot):"")+"\nПодскажите, пожалуйста, цену и наличие."}
+var ct=$("#calc-terrace");
+if(ct){db().then(function(all){
+ var boards=all.filter(function(p){return p.c==="Террасная доска"&&dm(p.n)&&dm(p.n).c}),lags=all.filter(function(p){return p.c==="Лаги, балясины, рейки"&&/^Лага/.test(p.n)&&dm(p.n)});
+ var kl=all.filter(function(p){return p.n==="Кляймер пластиковый"})[0],sh=all.filter(function(p){return p.n==="Шурупы"})[0];
+ var bases=[],bm={};boards.forEach(function(p){var b=p.n.split(",")[0];if(!bm[b]){bm[b]=[];bases.push(b)}bm[b].push(p)});
+ var sb=$("#ct-board"),sc=$("#ct-color"),sl=$("#ct-lag");
+ sb.innerHTML=bases.map(function(b,i){return'<option value="'+i+'">'+esc(b)+'</option>'}).join("");
+ sl.innerHTML=lags.map(function(p,i){return'<option value="'+i+'">'+esc(p.n)+'</option>'}).join("");
+ function colors(){sc.innerHTML=bm[bases[sb.value]].map(function(p,i){return'<option value="'+i+'">'+esc(p.n.split(",").slice(1).join(",").trim()||"—")+'</option>'}).join("")}
+ var last=null;
+ function calc(){var A=nm($("#ct-a").value)||0,B=nm($("#ct-b").value)||0,step=nm($("#ct-step").value),res=nm($("#ct-res").value);
+  var bp=bm[bases[sb.value]][sc.value||0],lp=lags[sl.value||0];if(!bp||!lp||A<=0||B<=0){$("#ct-out").innerHTML="";return}
+  var d=dm(bp.n),w=d.a/1000,len=d.u==="мм"?d.c/1000:d.c,gap=.005;
+  var area=A*B,nb=up(area*(1+res)/(len*(w+gap)));
+  var ld=dm(lp.n),ll=ld.u==="мм"?ld.c/1000:ld.c,lines=Math.floor(A/step)+1,nl=up(lines*B/ll*1.05);
+  var nk=up(area/(step*(w+gap))*1.05),rows=[],tot=0,lines2=[],items={},unk=false;
+  function add(t,q,p){var sum=p?p.p*q:0;if(p&&p.p)tot+=sum;else unk=true;rows.push([esc(t)+' — '+q+' шт'+(p&&p.p?' × '+money(p.p):''),p&&p.p?money(sum):'по запросу']);lines2.push('• '+t+': '+q+' шт');if(p)items[p.i]=(items[p.i]||0)+q}
+  add("Террасная доска "+bp.n.replace(/^Террасная доска\s*/,""),nb,bp);add("Лага "+lp.n.replace(/^Лага\s*/,""),nl,lp);
+  if(kl)add("Кляймеры пластиковые",nk,kl);if(sh)add("Шурупы",nk,sh);
+  $("#ct-out").innerHTML='<p><b>'+(Math.round(area*10)/10)+' м²</b> · запас '+Math.round(res*100)+'%</p>'+rowsHtml(rows,tot,unk?"без позиций по запросу":"")+'<p class="mut">Расчёт приблизительный: не учитывает подрезку под углами и ступени. Точный расчёт подтвердит менеджер.</p><button class="btn" id="ct-add" type="button">Добавить в корзину</button> <a class="btn alt" id="ct-wa" target="_blank" rel="noopener" href="'+waLink(waText("террасная доска, "+A+"×"+B+" м",lines2,tot))+'">Отправить расчёт в WhatsApp</a>';
+  last=items}
+ sb.addEventListener("change",function(){colors();calc()});
+ ["ct-a","ct-b"].forEach(function(i){$("#"+i).addEventListener("input",calc)});["ct-color","ct-lag","ct-step","ct-res"].forEach(function(i){$("#"+i).addEventListener("change",calc)});
+ ct.addEventListener("click",function(e){if(e.target.id==="ct-add"&&last){var c=getCart();for(var i in last)c[i]=(c[i]||0)+last[i];setCart(c);e.target.textContent="✓ Добавлено"}});
+ colors();calc()})}
+var cp=$("#calc-panels");
+if(cp){db().then(function(all){
+ var CATS=["Стеновые панели (листы)","Реечные панели","3D-панели","Декоративные панели","Гибкий камень"];
+ var ps=all.filter(function(p){return CATS.indexOf(p.c)>-1&&p.r&&dm(p.n)}),opts="";
+ CATS.forEach(function(c){var g=ps.filter(function(p){return p.c===c});if(!g.length)return;opts+='<optgroup label="'+esc(c)+'">'+g.map(function(p){return'<option value="'+ps.indexOf(p)+'">'+esc(p.n)+' — '+(p.p?money(p.p):"цена по запросу")+'</option>'}).join("")+'</optgroup>'});
+ $("#cp-panel").innerHTML=opts;var last=null;
+ function pa(p){var d=dm(p.n),a=d.a,b=d.b;if(d.c){a=d.b;b=d.c}return a*b/1e6}
+ function calc(){var A=nm($("#cp-a").value)||0,B=nm($("#cp-b").value)||0,op=nm($("#cp-open").value)||0,res=nm($("#cp-res").value),p=ps[$("#cp-panel").value];
+  var area=Math.max(0,A*B-op);if(!p||area<=0){$("#cp-out").innerHTML="";return}
+  var n=up(area*(1+res)/pa(p)),rows=[],tot=p.p?p.p*n:0;
+  rows.push([esc(p.n)+' — '+n+' шт'+(p.p?' × '+money(p.p):''),p.p?money(tot):'по запросу']);
+  $("#cp-out").innerHTML='<p><b>'+(Math.round(area*10)/10)+' м²</b> к отделке · запас '+Math.round(res*100)+'%</p>'+rowsHtml(rows,tot,"")+'<p class="mut">Профили, уголки и клей подберёт менеджер под выбранную панель. Расчёт приблизительный.</p><button class="btn" id="cp-add" type="button"'+(p.p?'':' hidden')+'>Добавить в корзину</button> <a class="btn alt" target="_blank" rel="noopener" href="'+waLink(waText("стеновые панели, стена "+A+"×"+B+" м",["• "+p.n+": "+n+" шт"],tot))+'">Отправить расчёт в WhatsApp</a>';
+  last={i:p.i,n:n}}
+ ["cp-a","cp-b","cp-open"].forEach(function(i){$("#"+i).addEventListener("input",calc)});["cp-panel","cp-res"].forEach(function(i){$("#"+i).addEventListener("change",calc)});
+ cp.addEventListener("click",function(e){if(e.target.id==="cp-add"&&last){var c=getCart();c[last.i]=(c[last.i]||0)+last.n;setCart(c);e.target.textContent="✓ Добавлено"}});
+ calc()})}
 })();
