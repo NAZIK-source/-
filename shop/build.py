@@ -16,6 +16,14 @@ from collections import OrderedDict
 from pathlib import Path
 
 ROOT = Path(__file__).parent
+
+
+def _ver(f):  # версия файла в адресе, чтобы браузер не держал старые стили и скрипты
+    import hashlib
+    return hashlib.md5((ROOT / 'static' / f).read_bytes()).hexdigest()[:8]
+
+
+CSS_V, JS_V = _ver('style.css'), _ver('app.js')
 DEMO = os.getenv("DEMO") == "1"  # демо: относительные ссылки, маленький набор, всё инлайн
 OUT = Path(os.environ["OUT_DIR"]) if os.getenv("OUT_DIR") else ROOT / ("dist-demo" if DEMO else "dist")
 SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
@@ -184,7 +192,7 @@ def head(title, desc, path, extra=""):
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
-{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
+{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css?v={CSS_V}">{extra}</head><body>"""
 
 
 def header(groups):
@@ -206,7 +214,7 @@ def footer():
 </div></footer>
 <nav class="mbar"><a href="/">🏠<span>Главная</span></a><a href="/#cats">🗂<span>Каталог</span></a><a href="/cart/">🛒<span>Корзина <b class="cc2">0</b></span></a><a href="{e(WHATSAPP)}" target="_blank" rel="noopener">💬<span>WhatsApp</span></a></nav>
 <a class="wafab" href="{e(WHATSAPP)}" aria-label="Написать в WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.5c0 2.4.7 4.7 1.9 6.6L3 29l7.1-1.9c1.9 1 4 1.6 6.2 1.6h0c7 0 12.7-5.600 12.7-12.500S23 3 16 3zm0 22.800c-1.900 0-3.800-.5-5.400-1.500l-.4-.2-4.200 1.100 1.100-4.100-.3-.4c-1.100-1.700-1.700-3.700-1.700-5.700C5.100 9.600 10 4.900 16 4.900s10.900 4.700 10.900 10.600S22 25.800 16 25.800zm6-7.900c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.200-.2.300-.8 1-1 1.200-.2.200-.4.200-.7.100-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.200-.2-.3 0-.5.100-.7l.5-.5c.1-.2.2-.3.300-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.700-1-2.300-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400-.3.300-1.100 1.100-1.100 2.600s1.100 3 1.300 3.200c.2.200 2.200 3.300 5.300 4.600.7.300 1.300.5 1.800.7.700.2 1.400.2 2 .1.600-.1 1.900-.8 2.200-1.500.3-.7.300-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
-<script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}",wa:{json.dumps(WHATSAPP)}}}</script><script src="/static/app.js"></script></body></html>"""
+<script>window.SHOP={{leadUrl:{json.dumps(LEAD_URL)},cur:"{CUR}",wa:{json.dumps(WHATSAPP)}}}</script><script src="/static/app.js?v={JS_V}"></script></body></html>"""
 
 
 def badges(p):
@@ -420,7 +428,7 @@ def main():
             depth = path.strip("/").count("/") + 1 if path != "/" else 0
             pre = "../" * depth or "./"
 
-            content = content.replace('<link rel="stylesheet" href="/static/style.css">', f"<style>{css}</style>")
+            content = content.replace(f'<link rel="stylesheet" href="/static/style.css?v={CSS_V}">', f"<style>{css}</style>")
 
             def fix(m):
                 u = m.group(2)
@@ -431,7 +439,7 @@ def main():
             content = re.sub(r'(href)="/((?!/)[^"#]*)"', fix, content)
             content = re.sub(r'src="/(images/[^"]+)"', lambda m: f'src="{pre}{m.group(1)}"', content)
             content = re.sub(r'href="/#', f'href="{pre}index.html#', content)
-            content = content.replace('<script src="/static/app.js"></script>', "<script>" + js + "</script>")
+            content = content.replace(f'<script src="/static/app.js?v={JS_V}"></script>', "<script>" + js + "</script>")
             content = content.replace("window.SHOP={", f'window.SHOP={{root:"{pre}",demo:1,')
             content = content.replace("[ВСТАВКА]", "")
             if path == "/" and not os.getenv("PAGES"):  # главная публикуется как артефакт: он сам оборачивает страницу
