@@ -190,7 +190,7 @@ def header(groups):
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
-<a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a>
+<div class="contact"><a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><a class="mail" href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></div>
 <a class="hl" href="/favorites/" title="Избранное">♡<b id="fc">0</b></a><a class="hl" href="/compare/" title="Сравнение">⇄<b id="pc">0</b></a><button class="lang" id="lang" type="button" title="Тіл / Язык">ҚАЗ</button>
 <a class="cartlink" href="/cart/">Корзина <b id="cc">0</b></a></div>
 <nav class="wrap cats">{nav}</nav></header><main class="wrap">"""
