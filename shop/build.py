@@ -19,6 +19,7 @@ SITE_URL = os.getenv("SITE_URL", "https://example.kz").rstrip("/")
 LEAD_URL = os.getenv("LEAD_URL", "http://localhost:8080/lead")
 PHONE = os.getenv("PHONE", "+7 775 181 05 95")
 WHATSAPP = os.getenv("WHATSAPP", "https://wa.me/77751810595")
+EMAIL = os.getenv("EMAIL", "info@aquaprice.kz")
 SHOP = os.getenv("SHOP_NAME", "AquaPrice")
 CITY = os.getenv("CITY", "Алматы")
 CUR = "₸"
@@ -196,8 +197,8 @@ def header(groups):
 
 
 def footer():
-    return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
-<div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
+    return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
+<div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
 <div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}</div>
 <div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
 <a class="wafab" href="{e(WHATSAPP)}" aria-label="Написать в WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.5c0 2.4.7 4.7 1.9 6.6L3 29l7.1-1.9c1.9 1 4 1.6 6.2 1.6h0c7 0 12.7-5.600 12.7-12.500S23 3 16 3zm0 22.800c-1.900 0-3.800-.5-5.400-1.500l-.4-.2-4.200 1.100 1.100-4.100-.3-.4c-1.100-1.700-1.700-3.700-1.700-5.700C5.100 9.600 10 4.900 16 4.900s10.900 4.700 10.900 10.600S22 25.800 16 25.800zm6-7.900c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.200-.2.300-.8 1-1 1.200-.2.200-.4.200-.7.100-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.200-.2-.3 0-.5.100-.7l.5-.5c.1-.2.2-.3.300-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.700-1-2.300-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400-.3.300-1.100 1.100-1.100 2.600s1.100 3 1.300 3.200c.2.200 2.200 3.300 5.300 4.600.7.300 1.300.5 1.800.7.700.2 1.400.2 2 .1.600-.1 1.900-.8 2.200-1.500.3-.7.300-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
@@ -443,7 +444,7 @@ def main():
     perks = "".join(f'<div class="perk"><b>{e(t)}</b><span>{e(d)}</span></div>' for t, d in (
         ("Доставка по Казахстану", "Алматы и регионы"), ("Помощь в подборе", "Подскажем и рассчитаем"),
         ("Гарантия производителя", "На всю сантехнику"), ("Заказ в WhatsApp", "Ответим в рабочее время")))
-    org = {"@context": "https://schema.org", "@type": "Store", "name": SHOP, "url": SITE_URL, "telephone": PHONE,
+    org = {"@context": "https://schema.org", "@type": "Store", "name": SHOP, "url": SITE_URL, "telephone": PHONE, "email": EMAIL,
            "address": {"@type": "PostalAddress", "addressLocality": CITY, "addressCountry": "KZ"}}
     mp = {}
     for p in items:
@@ -478,7 +479,7 @@ def main():
             else:
                 body += "<ul>" + "".join(f"<li>{e(x.format(phone=PHONE, city=CITY))}</li>" for x in v) + "</ul>"
         if sl == "contacts":
-            body += f'<p><a class="btn" href="{e(WHATSAPP)}">Написать в WhatsApp</a></p>'
+            body += f'<p>Почта: <a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><p><a class="btn" href="{e(WHATSAPP)}">Написать в WhatsApp</a></p>'
         path = f"/{sl}/"
         write(path, head(f"{title} — {SHOP}", f"{title}. {SHOP}, {CITY}.", path) + header(groups) + crumbs([(title, None)])
               + f'<article class="page"><h1>{e(title)}</h1>{body}</article>' + footer())
