@@ -179,7 +179,7 @@ def header(groups):
 
 
 def footer():
-    return f"""</main><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Казахстан<br>Пн–Пт 9:00–17:00</div>
+    return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
 <div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}</div>
 <div>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br><small>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></div></div></footer>
