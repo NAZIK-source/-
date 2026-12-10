@@ -164,7 +164,7 @@ async def auth(request: web.Request, handler):
     ok = False
     if h.startswith("Basic ") and PASSWORD:
         try:
-            ok = hmac.compare_digest(base64.b64decode(h[6:]).decode().split(":", 1)[1], PASSWORD)
+            ok = hmac.compare_digest(base64.b64decode(h[6:]).decode("utf-8").split(":", 1)[1].encode(), PASSWORD.encode())
         except Exception:
             ok = False
     if not ok:
