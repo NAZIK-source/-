@@ -181,7 +181,7 @@ def head(title, desc, path, extra=""):
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
-{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230b1b2e'/%3E%3Cpath d='M20 7C20 7 10 18 10 25a10 10 0 0 0 20 0C30 18 20 7 20 7Z' fill='none' stroke='%23c9a24b' stroke-width='2.4'/%3E%3C/svg%3E"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
+{'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css">{extra}</head><body>"""
 
 
 def header(groups):
@@ -337,6 +337,9 @@ def main():
     if not DEMO:
         for f in (ROOT / "static").iterdir():
             shutil.copy(f, OUT / "static" / f.name)
+    for f in ("favicon.svg", "favicon-48.png", "favicon-192.png", "apple-touch-icon.png"):
+        shutil.copy(ROOT / "static" / f, OUT / "static" / f)
+    shutil.copy(ROOT / "static" / "favicon.ico", OUT / "favicon.ico")
     used_imgs = {p["image"] for p in items if p["image"]} | {"images/bg-bathroom.jpg"} | {f"images/slide-{i}.jpg" for i in range(1, 7)}
     (OUT / "images").mkdir()
     for im in used_imgs:
