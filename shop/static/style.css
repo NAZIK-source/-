@@ -96,4 +96,4 @@ footer{background:var(--panel);margin-top:24px}
 .shopmap{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-top:40px;align-items:stretch}.shopmap .smi{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px;justify-content:center}.shopmap h2{margin:0}.shopmap p{margin:0}.shopmap .btn{display:inline-block;text-align:center;margin-top:6px}.shopmap .btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}.shopmap iframe{width:100%;min-height:320px;border:1px solid var(--line);border-radius:14px}
 @media(max-width:800px){.shopmap{grid-template-columns:1fr}}
 
-.contact{display:flex;flex-direction:column;line-height:1.25;white-space:nowrap}.contact .mail{font-size:.78rem;opacity:.75;font-weight:400}.contact .mail:hover{opacity:1}@media(max-width:900px){.contact{display:none}}
+.contact{display:flex;flex-direction:column;line-height:1.25;white-space:nowrap}.contact .tel,.contact .mail{font-size:.95rem;font-weight:600;opacity:1}.contact .mail:hover,.contact .tel:hover{color:var(--acc)}@media(max-width:900px){.contact{display:none}}
