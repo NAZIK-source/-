@@ -319,14 +319,23 @@ def product_page(p, groups, rel, cross=()):
     specs = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in p["specs"])
     if p["brand"]:
         specs = f"<tr><th>Бренд</th><td>{e(p['brand'])}</td></tr>" + specs
-    ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["description"], "sku": p["id"],
-          "brand": {"@type": "Brand", "name": p["brand"]}, "category": p["category"],
-          "offers": {"@type": "Offer", "priceCurrency": "KZT", "price": p["price"], "url": SITE_URL + p["url"],
-                     "availability": "https://schema.org/InStock" if p["stock"] else "https://schema.org/PreOrder"}}
-    if p["stock"] is None:
-        del ld["offers"]["availability"]
-    if not p["price"]:
-        del ld["offers"]
+    ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["description"] or p["name"], "sku": p["id"],
+          "category": f'{p["group"]} > {p["category"]}'}
+    ld["brand"] = {"@type": "Brand", "name": p["brand"] or "AquaPrice"}
+    if p["price"]:
+        ld["offers"] = {"@type": "Offer", "priceCurrency": "KZT", "price": p["price"], "url": SITE_URL + p["url"],
+                        "itemCondition": "https://schema.org/NewCondition",
+                        "availability": "https://schema.org/InStock" if p["stock"] or p["stock"] is None else "https://schema.org/PreOrder",
+                        "seller": {"@type": "Organization", "name": "AquaPrice"},
+                        "shippingDetails": {"@type": "OfferShippingDetails",
+                            "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "KZ"},
+                            "deliveryTime": {"@type": "ShippingDeliveryTime",
+                                "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 2, "unitCode": "DAY"},
+                                "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 7, "unitCode": "DAY"}}},
+                        "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "KZ",
+                            "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+                            "merchantReturnDays": 14, "returnMethod": "https://schema.org/ReturnInStore",
+                            "returnFees": "https://schema.org/ReturnFeesCustomerResponsibility"}}
     if p["image"]:
         ld["image"] = f"{SITE_URL}/{p['image']}"
     ld_bc = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
