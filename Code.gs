@@ -40,7 +40,11 @@ function doGet() {
 
 function doPost(e) {
   let out;
-  try { out = submitReport(JSON.parse(e.postData.contents)); }
+  try {
+    const body = JSON.parse(e.postData.contents);
+    if (body && body.update_id !== undefined) return tgWebhook_(body);   // Telegram-бот (Bot.gs)
+    out = submitReport(body);
+  }
   catch (err) { out = { ok: false, error: String(err.message || err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
