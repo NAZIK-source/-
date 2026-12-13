@@ -116,3 +116,7 @@ footer{background:var(--panel);margin-top:24px}
 
 .cats .optlink{color:var(--acc);font-weight:700}
 .optband{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 20px;padding:16px 20px;border:1px solid var(--acc);border-radius:14px;background:var(--soft)}.optband span{flex:1;min-width:220px;color:var(--mut)}.optband b{display:block;color:var(--fg);font-size:1.1rem;margin-bottom:2px}.optband .btn{font-style:normal}
+#cats .tile{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--bg));box-shadow:0 2px 10px color-mix(in srgb,var(--acc) 22%,transparent);transition:transform .15s,box-shadow .15s}
+#cats .tile b{color:var(--acc);font-size:1.05rem}
+#cats .tile:hover{transform:translateY(-3px);box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 35%,transparent)}
+.cats{gap:6px 14px;scrollbar-width:thin}
