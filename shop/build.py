@@ -197,7 +197,7 @@ def head(title, desc, path, extra=""):
 
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
-    nav += f'<a class="salelink" href="/sale/">Акции</a><a href="/komplekty/">Комплекты</a><a href="/calculator/">Калькулятор</a>'
+    nav += f'<a class="salelink" href="/sale/">Акции</a><a class="optlink" href="/optom/">Оптовикам</a><a href="/komplekty/">Комплекты</a><a href="/calculator/">Калькулятор</a>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
@@ -566,7 +566,7 @@ def main():
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
     write("/", head(f"{SHOP}: сантехника и отделка в {CITY}", f"Сантехника, мебель для ванной, террасные доски, бамбуковые и фасадные панели в {CITY}. {len(items)}+ товаров, доставка по Казахстану, склад и шоурум на Рыскулова 93/1.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
           + header(groups) + f'{slider}{marquee}'
-          + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + kits_home + calc_home + blog_home + footer())
+          + f'<div class="perks">{perks}</div><a class="optband" href="/optom/"><span><b>Оптовикам и строителям</b>Специальные цены под объём, комплектация объектов, коммерческое предложение</span><i class="btn">Запросить КП</i></a><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + kits_home + calc_home + blog_home + footer())
     seen_v, sale_items = set(), []
     for p in items:
         if p["old"] and id(p["vars"][0]) not in seen_v:
