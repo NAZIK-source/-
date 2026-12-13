@@ -147,6 +147,8 @@ function oneClick(b){var o=$("#ocm");if(o)o.remove();var m=document.createElemen
  m.addEventListener("click",function(e){if(e.target===m)m.remove()});
  m.querySelector("form").addEventListener("submit",function(e){e.preventDefault();var f=e.target;
   send({name:f.name.value,phone:f.phone.value,site:f.site.value,comment:"Быстрый заказ (1 клик). Страница: "+location.href,items:[{id:"",name:b.dataset.name,qty:1,price:+b.dataset.price||0}]},m.querySelector(".ocmsg"),function(){f.reset()})})}
+$$(".rq").forEach(function(f){f.addEventListener("submit",function(e){e.preventDefault();
+ send({name:f.name.value,phone:f.phone.value,site:f.site.value,comment:f.dataset.kind+": "+f.comment.value+". Страница: "+location.href,items:[]},f.querySelector(".rqmsg"),function(){f.reset()})})});
 /* заказ в WhatsApp из корзины */
 var cartEl=$("#cart"),wo=$("#waorder");
 function waShow(){if(wo)wo.hidden=!$(".crow",cartEl)}

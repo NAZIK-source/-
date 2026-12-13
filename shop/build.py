@@ -207,6 +207,16 @@ def header(groups):
 <nav class="wrap cats">{nav}</nav></header><main class="wrap">"""
 
 
+def rq_form(kind, title, lead, ph, btn):
+    return (f'<section class="rqbox"><h2>{e(title)}</h2><p class="mut">{e(lead)}</p><form class="rq" data-kind="{e(kind)}">'
+            f'<input name="name" placeholder="Ваше имя" required><input name="phone" type="tel" placeholder="Телефон" required>'
+            f'<textarea name="comment" placeholder="{e(ph)}"></textarea><input name="site" class="hp" tabindex="-1" autocomplete="off">'
+            f'<div class="rqb"><button class="btn" type="submit">{e(btn)}</button><a class="btn alt" target="_blank" rel="noopener" href="{e(WHATSAPP)}">Прислать фото в WhatsApp</a></div><p class="rqmsg"></p></form></section>')
+
+
+FIND = ("Не нашли нужный товар?", "Пришлите артикул, название или фото, мы найдём этот товар или подберём аналог.", "Артикул, название или что вы ищете", "Отправить запрос")
+
+
 def footer():
     return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
@@ -286,7 +296,7 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
 {'<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label>' if any(p["stock"] is not None for p in items) else '<input id="instock" type="checkbox" hidden>'}<button id="reset" class="ghost">Сбросить</button></aside>
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
-{"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button>{seo_block(st)}</section></div>""" + footer())
+{"" if items else f'<div class="empty"><p>Раздел наполняется — ассортимент и цены скоро появятся.</p><a class="btn" href="{e(WHATSAPP)}?text={e(h1)}">Узнать в WhatsApp</a></div>'}<div id="list" class="grid">{"".join(card(p) for p in items)}</div><button id="more" class="more">Показать ещё</button>{seo_block(st)}{rq_form("Не нашли товар", *FIND)}</section></div>""" + footer())
 
 
 MIXERS = ("Смесители для кухни", "Смесители для ванны", "Смесители для умывальника")
@@ -364,7 +374,7 @@ def product_page(p, groups, rel, cross=()):
 <p class="sku">Артикул: {e(p["id"])}</p><div class="price">{f'<b>{money(p["price"])}</b>{old}' if p["price"] else '<b class="ask">Цена по запросу</b>'}</div>
 <p>{"" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ — уточняйте срок</i>'}</p>
 {f'<div class="buy"><input id="qty" type="number" min="1" value="1"><button class="add big" data-add="{p["id"]}" data-qty="#qty">В корзину</button></div>' if p["price"] else f'<div class="buy"><a class="add big" href="{ask_url(p)}">Запросить цену в WhatsApp</a></div>'}
-<div class="pacts"><button class="ghost" data-fav="{p["id"]}" type="button">♡ В избранное</button><button class="ghost" data-cmp="{p["id"]}" type="button">⇄ Сравнить</button>{f'<button class="ghost" id="oc" data-oc type="button" data-name="{e(p["name"])}" data-price="{p["price"]}">Заказать в 1 клик</button>' if p["price"] else ""}</div>
+<div class="pacts"><button class="ghost" data-fav="{p["id"]}" type="button">♡ В избранное</button><button class="ghost" data-cmp="{p["id"]}" type="button">⇄ Сравнить</button>{f'<button class="btn alt oc1" id="oc" data-oc type="button" data-name="{e(p["name"])}" data-price="{p["price"]}">Купить в 1 клик</button>' if p["price"] else ""}</div>
 <a class="wa" href="{e(WHATSAPP)}?text={e(p['name'])}">Спросить в WhatsApp</a>
 {sizes_block(p)}<h2>Описание</h2><p id="pdesc">{e(p["description"])}</p><h2>Характеристики</h2><table class="specs">{specs}</table></div></div>
 {f'<h2>С этим покупают</h2><div class="grid">{"".join(card(x) for x in cross)}</div>' if cross else ""}
@@ -576,6 +586,8 @@ def main():
                 body += "<ul>" + "".join(f"<li>{e(x.format(phone=PHONE, city=CITY))}</li>" for x in v) + "</ul>"
         if sl == "about":
             body += '<p><small>Цены и наличие уточняйте у менеджера. Не является публичной офертой.<br>Фото слайдов и фона: Basile Morin, Daniela, Isiwal, w_lemay, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (CC BY / CC BY-SA). Фон: <a href="https://commons.wikimedia.org/wiki/File:Bathtub_of_Khan_Pool_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg">Basile Morin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small></p>'
+        if sl == "optom":
+            body += rq_form("Запрос КП (опт)", "Запросить коммерческое предложение", "Напишите, что и в каком объёме нужно, и мы подготовим предложение.", "Список товаров или артикулы, объём, город доставки, название компании", "Запросить КП")
         if sl == "contacts":
             body += f'<p>Почта: <a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><p><a class="btn" href="{e(WHATSAPP)}">Написать в WhatsApp</a></p>'
         path = f"/{sl}/"
@@ -592,7 +604,7 @@ def main():
 <textarea name="comment" placeholder="Комментарий, город, адрес доставки"></textarea><input name="site" class="hp" tabindex="-1" autocomplete="off">
 <button class="btn" type="submit">Отправить заявку</button><p id="msg"></p></form>""" + footer())
     write("/search/", head(f"Поиск | {SHOP}", "Поиск по каталогу", "/search/", '<meta name="robots" content="noindex">') + header(groups)
-          + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + footer())
+          + '<h1>Поиск</h1><p id="scnt"></p><div id="sgrid" class="grid"></div>' + rq_form("Не нашли товар", *FIND) + footer())
 
     # --- комплекты, калькуляторы, статьи ---
     if kits:
