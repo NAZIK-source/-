@@ -226,6 +226,10 @@ def badges(p):
     return f'<span class="bds">{out}</span>' if out else ""
 
 
+def facet(p, key):
+    return sorted({v.strip() for q in p["vars"] for k, v in q["specs"] if k == key and v.strip()})
+
+
 def card(p):
     multi = len(p["vars"]) > 1
     nm = p["base"] if multi else p["name"]
@@ -236,7 +240,7 @@ def card(p):
     old = f'<s>{money(p["old"])}</s>' if p["old"] > p["price"] else ""
     st = "" if p["stock"] is None else '<i class="ok">В наличии</i>' if p["stock"] else '<i class="no">Под заказ</i>'
     return (f'<article class="card" data-b="{e(p["brand"])}" data-p="{p["price"]}" data-s="{p["stock"] if p["stock"] is not None else ""}" data-c="{e(p["category"])}" '
-            f'data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a><span class="acts"><button class="fv" data-fav="{p["id"]}" title="В избранное" aria-label="В избранное">♡</button><button class="cp" data-cmp="{p["id"]}" title="Сравнить" aria-label="Сравнить">⇄</button></span>'
+            f'data-col="{e("|".join(facet(p, "Цвет")))}" data-sz="{e("|".join(facet(p, "Размер")))}" data-mt="{e("|".join(facet(p, "Материал")))}" data-n="{e(p["name"].lower())}"><a class="im" href="{p["url"]}">{img}{badges(p)}</a><span class="acts"><button class="fv" data-fav="{p["id"]}" title="В избранное" aria-label="В избранное">♡</button><button class="cp" data-cmp="{p["id"]}" title="Сравнить" aria-label="Сравнить">⇄</button></span>'
             f'<a class="nm" href="{p["url"]}">{e(nm)}</a><div class="br">{e(p["brand"])} {st}</div>'
             + (f'<div class="pr"><b>{"от " if multi else ""}{money(p["price"])}</b>{old}</div>' + (f'<a class="add" href="{p["url"]}">Выбрать {"цвет" if p["vkind"] == "Цвет" else "размер"}</a></article>' if multi else f'<button class="add" data-add="{p["id"]}">В корзину</button></article>') if p["price"]
              else f'<div class="pr"><b class="ask">Цена по запросу</b></div><a class="add" href="{ask_url(p)}">Запросить цену</a></article>'))
@@ -263,10 +267,22 @@ def listing_page(title, h1, desc, path, groups, items, side_cats, parts):
     side = "".join(f'<a href="{u}"{" class=on" if on else ""}>{e(n)} <small>{c}</small></a>' for n, u, c, on in side_cats)
     bl = "".join(f'<label><input type="checkbox" name="b" value="{e(b)}"> {e(b)}</label>' for b in brands)
     pmax = max((p["price"] for p in items), default=0)
+    fac = ""
+    for key, nm_, lab in (("col", "Цвет", "Цвет"), ("sz", "Размер", "Размер"), ("mt", "Материал", "Материал")):
+        cnt = {}
+        for p in items:
+            for v in facet(p, nm_):
+                cnt[v] = cnt.get(v, 0) + 1
+        if 2 <= len(cnt) <= 40:
+            opts = "".join(f'<label><input type="checkbox" name="{key}" value="{e(v)}"> {e(v)} <small>{n}</small></label>' for v, n in sorted(cnt.items(), key=lambda x: (-x[1], x[0])))
+            fac += f'<details open><summary>{lab}</summary><div class="brands">{opts}</div></details>'
+    prs = [q["price"] for p in items for q in p["vars"] if q["price"]]
+    if st and prs:
+        st = (st[0], st[1], list(st[2]) + [f"Цены в разделе: от {money(min(prs))} до {money(max(prs))}, всего {sum(len(p["vars"]) for p in items)} позиций."])
     return (head(title, desc, path) + header(groups) + crumbs(parts) + f"""<h1>{e(h1)}</h1>
 <div class="layout"><aside class="filters"><div class="side">{side}</div>
 <details open><summary>Цена, {CUR}</summary><div class="rng"><input id="pmin" type="number" min="0" placeholder="от"><input id="pmax" type="number" min="0" placeholder="до {pmax}"></div></details>
-<details open><summary>Бренд</summary><div class="brands">{bl}</div></details>
+{f'<details open><summary>Бренд</summary><div class="brands">{bl}</div></details>' if brands else ""}{fac}
 {'<label class="chk"><input id="instock" type="checkbox"> Только в наличии</label>' if any(p["stock"] is not None for p in items) else '<input id="instock" type="checkbox" hidden>'}<button id="reset" class="ghost">Сбросить</button></aside>
 <section><div class="tools"><span id="cnt">{len(items)} товаров</span>
 <select id="sort"><option value="">По умолчанию</option><option value="pa">Сначала дешевле</option><option value="pd">Сначала дороже</option><option value="na">По названию</option></select></div>
@@ -508,7 +524,7 @@ def main():
     calc_home = '<h2>Калькуляторы материалов</h2><div class="calcband"><a class="cb" href="/calculator/terrasnaya-doska/"><b>Террасная доска</b><span>Посчитайте доску, лаги и крепёж по размерам террасы</span></a><a class="cb" href="/calculator/stenovye-paneli/"><b>Стеновые панели</b><span>Сколько панелей нужно на вашу стену</span></a></div>'
     blog_home = '<h2>Полезные советы</h2><div class="blogrow">' + "".join(f'<a class="bl" href="/blog/{a["slug"]}/"><b>{e(a["title"])}</b></a>' for a in blog_texts.ARTICLES[:3]) + '</div><p class="mut"><a href="/blog/">Все статьи</a></p>'
     names = ", ".join(g.lower() for g in groups)
-    slides = [("images/slide-1.jpg", "Всё для ванной и отделки", f"Сантехника, мебель, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог"),
+    slides = [("images/slide-1.jpg", f"Сантехника, мебель для ванной и отделочные панели в {CITY}", f"Душевые кабины, ванны, смесители, террасные доски и панели — {len(items)}+ позиций", "#cats", "Открыть каталог"),
               ("images/slide-2.jpg", "Мебель для ванной", "Тумбы с раковиной, зеркала с LED-подсветкой", "/catalog/mebel-dlya-vannoy/", "Смотреть"),
               ("images/slide-3.jpg", "Ванны, унитазы, смесители", "Сантехника для дома и отелей", "/catalog/santehnika/", "Смотреть"),
               ("images/slide-4.jpg", "Душевые и поддоны", "Душевые стойки, поддоны, аксессуары", "/catalog/santehnika/", "Смотреть"),
@@ -518,7 +534,8 @@ def main():
     sl = ""
     for i, (im, t, d, href, btn) in enumerate(slides):
         lazy = "" if i == 0 else 'loading="lazy"'
-        sl += f'<div class="slide{" on" if i == 0 else ""}"><img class="sbg" src="/{im}" alt="" {lazy}><div class="st"><h2>{e(t)}</h2><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div></div>'
+        hh = "h1" if i == 0 else "h2"
+        sl += f'<div class="slide{" on" if i == 0 else ""}"><img class="sbg" src="/{im}" alt="" {lazy}><div class="st"><{hh}>{e(t)}</{hh}><p>{e(d)}</p><a class="btn" href="{href}">{e(btn)}</a></div></div>'
     dots = "".join(f'<i{" class=on" if i == 0 else ""}></i>' for i in range(len(slides)))
     perks = "".join(f'<div class="perk"><b>{e(t)}</b><span>{e(d)}</span></div>' for t, d in (
         ("Доставка по Казахстану", "Алматы и регионы"), ("Помощь в подборе", "Подскажем и рассчитаем"),
@@ -537,7 +554,7 @@ def main():
     mq = "".join(f'<a href="{p["url"]}" title="{e(p["name"])}"><img loading="lazy" src="/{e(p["image"])}" alt="{e(p["name"])}"></a>' for p in run)
     marquee = f'<div class="marq" aria-label="Наш ассортимент"><div class="mtrack" style="animation-duration:{len(run) * 3}s">{mq}{mq}</div></div>'
     slider = f'<section class="slider">{sl}<button class="sa prev" aria-label="Назад">‹</button><button class="sa next" aria-label="Вперёд">›</button><div class="dots">{dots}</div></section>'
-    write("/", head(f"{SHOP} — {names} в {CITY}", f"{names.capitalize()}. {len(items)}+ товаров, доставка по Казахстану.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
+    write("/", head(f"{SHOP}: сантехника и отделка в {CITY}", f"Сантехника, мебель для ванной, террасные доски, бамбуковые и фасадные панели в {CITY}. {len(items)}+ товаров, доставка по Казахстану, склад и шоурум на Рыскулова 93/1.", "/", f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>')
           + header(groups) + f'{slider}{marquee}'
           + f'<div class="perks">{perks}</div><div id="cats" class="tiles">{tiles}</div>{f'<h2>Хиты продаж</h2><div class="grid g8">{"".join(card(p) for p in hits)}</div>' if hits else ""}{f'<h2 id="sale">Скидки</h2><div class="grid g8">{"".join(card(p) for p in sales)}</div>' if sales else ""}' + kits_home + calc_home + blog_home + footer())
     seen_v, sale_items = set(), []
