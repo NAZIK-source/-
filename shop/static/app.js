@@ -149,6 +149,12 @@ function oneClick(b){var o=$("#ocm");if(o)o.remove();var m=document.createElemen
   send({name:f.name.value,phone:f.phone.value,site:f.site.value,comment:"Быстрый заказ (1 клик). Страница: "+location.href,items:[{id:"",name:b.dataset.name,qty:1,price:+b.dataset.price||0}]},m.querySelector(".ocmsg"),function(){f.reset()})})}
 $$(".rq").forEach(function(f){f.addEventListener("submit",function(e){e.preventDefault();
  send({name:f.name.value,phone:f.phone.value,site:f.site.value,comment:f.dataset.kind+": "+f.comment.value+". Страница: "+location.href,items:[]},f.querySelector(".rqmsg"),function(){f.reset()})})});
+/* боковое меню */
+(function(){var bt=$("#menubtn");if(!bt)return;function op(v){document.body.classList.toggle("menu-open",v);bt.setAttribute("aria-expanded",v?"true":"false")}
+bt.addEventListener("click",function(){op(!document.body.classList.contains("menu-open"))});
+$("#navov").addEventListener("click",function(){op(false)});$("#navx").addEventListener("click",function(){op(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")op(false)});
+$$("#navdr a").forEach(function(a){a.addEventListener("click",function(){op(false)})})})();
 /* заказ в WhatsApp из корзины */
 var cartEl=$("#cart"),wo=$("#waorder");
 function waShow(){if(wo)wo.hidden=!$(".crow",cartEl)}

@@ -195,17 +195,27 @@ def head(title, desc, path, extra=""):
 {'<meta name="robots" content="noindex">' if DEMO else ""}<link rel="canonical" href="{SITE_URL}{path}"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/favicon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap"><link rel="stylesheet" href="/static/style.css?v={CSS_V}">{extra}</head><body>"""
 
 
+NAVTREE = {}
+
+
 def header(groups):
-    nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
-    nav += f'<a class="salelink" href="/sale/">Акции</a><a class="optlink" href="/optom/">Оптовикам</a><a href="/komplekty/">Комплекты</a><a href="/calculator/">Калькулятор</a>'
-    nav += '<span class="fx-rates" data-mode="corner"></span><script src="https://rates.aquaprice.kz/widget.js"></script>'
+    dr = ""
+    for g in groups:
+        gs = slugify(g)
+        subs = "".join(f'<a href="/catalog/{gs}/{slugify(c)}/">{e(c)} <small>{n}</small></a>' for c, n in NAVTREE.get(g, []))
+        dr += f'<details><summary>{e(g)}</summary><a class="all" href="/catalog/{gs}/">Все товары раздела</a>{subs}</details>'
+    pages = "".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES if sl in ("delivery", "oplata", "warranty", "about", "contacts"))
+    drawer = (f'<div class="navov" id="navov"></div><aside class="navdr" id="navdr" aria-label="Разделы каталога"><div class="ndh"><b>Все разделы</b><button class="ndx" id="navx" type="button" aria-label="Закрыть меню">✕</button></div>'
+              f'<div class="ndp"><a class="pill s" href="/sale/">Акции</a><a class="pill o" href="/optom/">Оптовикам</a></div>{dr}'
+              f'<div class="ndl"><a href="/komplekty/">Готовые комплекты</a><a href="/calculator/">Калькуляторы</a><a href="/blog/">Полезные советы</a>{pages}</div></aside>')
+    fx = '<span class="fx-rates" data-mode="corner"></span><script src="https://rates.aquaprice.kz/widget.js"></script>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
-<a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
+<button class="menubtn" id="menubtn" type="button" aria-expanded="false" aria-controls="navdr">☰ <span>Меню</span></button><a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
-<div class="contact"><a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><a class="mail" href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></div>
+<a class="pill s" href="/sale/">Акции</a><a class="pill o" href="/optom/">Оптовикам</a><div class="contact"><a class="tel" href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><a class="mail" href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></div>
 <a class="hl" href="/favorites/" title="Избранное">♡<b id="fc">0</b></a><a class="hl" href="/compare/" title="Сравнение">⇄<b id="pc">0</b></a><button class="lang" id="lang" type="button" title="Тіл / Язык">ҚАЗ</button>
 <a class="cartlink" href="/cart/">Корзина <b id="cc">0</b></a></div>
-<nav class="wrap cats">{nav}</nav></header><main class="wrap">"""
+</header>{drawer}{fx}<main class="wrap">"""
 
 
 def rq_form(kind, title, lead, ph, btn):
@@ -455,6 +465,8 @@ def main():
     tree.move_to_end("Фасадные панели", last=False) if False else None
     tree = OrderedDict(sorted(tree.items(), key=lambda kv: GROUP_ORDER.index(kv[0]) if kv[0] in GROUP_ORDER else 99))
     groups = list(tree)
+    NAVTREE.clear()
+    NAVTREE.update({g: [(c, len(v)) for c, v in cats.items()] for g, cats in tree.items()})
     urls = ["/"] + ["/cart/"]
 
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
