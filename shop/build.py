@@ -198,6 +198,7 @@ def head(title, desc, path, extra=""):
 def header(groups):
     nav = "".join(f'<a href="/catalog/{slugify(g)}/">{e(g)}</a>' for g in groups)
     nav += f'<a class="salelink" href="/sale/">Акции</a><a class="optlink" href="/optom/">Оптовикам</a><a href="/komplekty/">Комплекты</a><a href="/calculator/">Калькулятор</a>'
+    nav += '<span class="fx-rates" data-mode="corner"></span><script src="https://rates.aquaprice.kz/widget.js"></script>'
     return f"""<div class="bg"><img src="/images/bg-bathroom.jpg" alt=""></div><header class="top"><div class="wrap bar">
 <a class="logo" href="/" aria-label="{e(SHOP)}"><svg class="lg" width="214" height="40" viewBox="0 0 250 48" role="img" aria-label="AquaPrice"><g transform="translate(0,4) scale(.9)"><path d="M20 3C20 3 7 17 7 26a13 13 0 0 0 26 0C33 17 20 3 20 3Z" fill="none" stroke="#c9a24b" stroke-width="2.6"/><path d="M13 27a7 7 0 0 0 7 7" stroke="#c9a24b" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><text x="42" y="31" font-family="Montserrat,Manrope,Inter,sans-serif" font-size="21" font-weight="500" fill="currentColor" letter-spacing="4.5">AQUA<tspan fill="#c9a24b" font-weight="800">PRICE</tspan></text></svg><small>{e(CITY)}</small></a>
 <div class="search"><input id="q" type="search" placeholder="Поиск: унитаз, смеситель, доска…" autocomplete="off"><div id="sres"></div></div>
@@ -220,6 +221,7 @@ FIND = ("Не нашли нужный товар?", "Пришлите артик
 def footer():
     return f"""</main><section class="shopmap wrap"><div class="smi"><h2>Склад и шоурум</h2><p>г. Алматы, Рыскулова 93/1</p><p>Пн–Пт 9:00–17:00<br><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></p><a class="btn" href="https://2gis.kz/almaty/geo/?m=76.894932,43.278192/17" target="_blank" rel="noopener">Открыть в 2ГИС</a> <a class="btn alt" href="https://2gis.kz/almaty/routeSearch/rsType/car/to/76.894932,43.278192" target="_blank" rel="noopener">Построить маршрут</a></div><iframe title="Карта: Алматы, Рыскулова 93/1" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=76.8905%2C43.2760%2C76.8995%2C43.2805&amp;layer=mapnik&amp;marker=43.278192%2C76.894932"></iframe></section><footer><div class="wrap"><div><b>{e(SHOP)}</b><br>{e(CITY)}, Рыскулова 93/1<br>Пн–Пт 9:00–17:00</div>
 <div><a href="tel:{re.sub(r'[^+0-9]', '', PHONE)}">{e(PHONE)}</a><br><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a><br><a href="{e(WHATSAPP)}">WhatsApp</a></div>
+<div><div id="fx-rates"></div><script src="https://rates.aquaprice.kz/widget.js"></script></div>
 <div class="flinks">{"".join(f'<a href="/{sl}/">{e(t)}</a>' for sl, t, _ in i18n.PAGES)}<a href="/komplekty/">Готовые комплекты</a><a href="/calculator/">Калькуляторы</a><a href="/blog/">Полезные советы</a></div>
 </div></footer>
 <nav class="mbar"><a href="/">🏠<span>Главная</span></a><a href="/#cats">🗂<span>Каталог</span></a><a href="/cart/">🛒<span>Корзина <b class="cc2">0</b></span></a><a href="{e(WHATSAPP)}" target="_blank" rel="noopener">💬<span>WhatsApp</span></a></nav>
