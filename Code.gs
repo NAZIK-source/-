@@ -530,14 +530,21 @@ function syncHubexInspections() {
         const tcl = Object.keys(cl)[0];
         if (!tcl) return;
         const res = hubex_('get', '/WORK/Tasks/' + id + '/checkLists/' + tcl + '/results') || {};
-        let odo = 0, remark = '';
+        let odo = 0, remark = '', skipped = false;
         const state = {};
         Object.keys(res).forEach(rk => {
           const r = res[rk], n = String(r.name || '');
-          if (/^Пробег/.test(n)) odo = Number(String(r.value || '').replace(/\s/g, '')) || 0;
+          if (/не\s*выезжал/i.test(n)) skipped = r.isChecked === true || /^(ok|да|yes|true|1)$/i.test(String(r.value || '').trim());   // пункт «ТС не выезжало»
+          else if (/^Пробег/.test(n)) odo = Number(String(r.value || '').replace(/\s/g, '')) || 0;
           else if (/^Замечания/.test(n)) remark = String(r.value || '').trim();
           else state[n] = String(r.value || '');
         });
+        if (skipped) {   // машина не выезжала: фиксируем в отдельном листе, пробег и замечания не требуются
+          const dr = (t.listAssignedTo || [t.assignedTo]).filter(Boolean).map(a => a.lastName + ' ' + (a.firstName || '')).join(', ');
+          skipLog_().appendRow([new Date(), dr, c.plate, 'Не выезжало', 'https://app.hubex.ru/alcity-stroy/tasks/' + id]);
+          props.setProperty('SYNC_' + id, '1');
+          return;
+        }
         if (!odo) return;   // пробег не введён — не учитываем
         const bad = names.filter(n => state[n] === 'bad');
         const remarkReal = remark && !/^(нет|нету|не\s*(имеется|выявлено)|ок|ok|-|—|\.)?[\s.!]*$/i.test(remark);
@@ -562,6 +569,13 @@ function syncHubexInspections() {
 }
 
 // ====== ВСПОМОГАТЕЛЬНОЕ ======
+// Лист «Не выезжало» в журнале (отдельно, чтобы не искажать отчёты по пробегу).
+function skipLog_() {
+  const ss = journal_().getParent();
+  let sh = ss.getSheetByName('Не выезжало');
+  if (!sh) { sh = ss.insertSheet('Не выезжало'); sh.appendRow(['Дата', 'Водитель', 'Госномер', 'Статус', 'Заявка']); sh.setFrozenRows(1); }
+  return sh;
+}
 function itemNames_() { return CHECK.reduce((a, g) => a.concat(g[1]), []); }
 function header_() { return ['Дата', 'Водитель', 'Госномер', 'Пробег, км', 'Замечаний'].concat(itemNames_()).concat(['Описание замечаний', 'Папка с фото']); }
 
