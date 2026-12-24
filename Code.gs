@@ -433,23 +433,24 @@ function sendMonthlyReport() {
 function setup() {
   journal_();
   ScriptApp.getProjectTriggers()
-    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks', 'checkDailyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['sendMonthlyReport', 'sendWeeklyReport', 'dailyCarTasks', 'checkDailyTasks', 'checkWeeklyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('sendMonthlyReport').timeBased().onMonthDay(1).atHour(8).create();
   ScriptApp.newTrigger('sendWeeklyReport').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
-  ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(5).nearMinute(30).create();   // ~05:30
-  ScriptApp.newTrigger('checkDailyTasks').timeBased().everyDays(1).atHour(7).nearMinute(50).create();   // ~07:50
+  ScriptApp.newTrigger('dailyCarTasks').timeBased().everyDays(1).atHour(6).nearMinute(0).create();    // ~06:00
+  ScriptApp.newTrigger('checkWeeklyTasks').timeBased().onWeekDay(ScriptApp.WeekDay.WEDNESDAY).atHour(10).nearMinute(10).create();   // ср ~10:10
+  ScriptApp.newTrigger('checkDailyTasks').timeBased().everyDays(1).atHour(18).nearMinute(10).create();   // ~18:10
   ScriptApp.newTrigger('syncHubexInspections').timeBased().everyHours(1).create();   // раз в час переносит пробег из выполненных заявок
 }
 
 // Пауза: удаляет триггеры HubEx (заявки, проверки, синхронизацию). Вернуть — запустить setup().
 function pauseHubex() {
   ScriptApp.getProjectTriggers()
-    .filter(t => ['dailyCarTasks', 'checkDailyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
+    .filter(t => ['dailyCarTasks', 'checkDailyTasks', 'checkWeeklyTasks', 'syncHubexInspections'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
 }
 
-// ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~05:30 создаёт, срок до 07:45; создаёт в HubEx заявку на каждую машину) ======
+// ====== ЕЖЕДНЕВНЫЕ ЗАЯВКИ НА ОСМОТР МАШИН (каждое утро ~06:00 создаёт; ежедневные — срок до 18:00, еженедельные (weekly) — по средам до 10:00; создаёт в HubEx заявку на каждую машину) ======
 // userID — ID исполнителя в HubEx. Если у машины не указан исполнитель, заявка создаётся без назначения.
 const DAILY_CARS = [
   { plate: '592FW02', model: 'MAN TGL (АГП)',                 users: [2, 36] },
@@ -459,19 +460,25 @@ const DAILY_CARS = [
   { plate: '747GI02', model: 'Volkswagen Caddy',              users: [2, 36] },
   { plate: '719GA02', model: 'Volkswagen Polo',               users: [2, 36] },
   { plate: '266GZ02', model: 'Chevrolet Cobalt',              users: [31] },   // Мархиев И.Д.
-  { plate: '217GZ02', model: 'Chevrolet Cobalt',              users: [33] }
+  { plate: '217GZ02', model: 'Chevrolet Cobalt',              users: [33] },
+  { plate: '412ADL19', model: 'Lada Granta',                   users: [2] },    // Совхозбек Д.Т. (проверьте ID)
+  { plate: '671BES05', model: 'Isuzu Forward (АГП, аренда)',   users: [2, 36] },
+  { plate: 'AHE957A',  model: 'Фронтальный погрузчик LUIGONG CLG835H', users: [2, 36], weekly: true }   // раз в неделю, среда до 10:00
 ];
+const isDueToday_ = c => !c.weekly || Utilities.formatDate(new Date(), TZ, 'u') === '3';   // 'u': 1=пн … 3=ср
+
 
 function dailyCarTasks() {
   const day = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
   const iso = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  const from = iso + 'T05:30:00', till = iso + 'T07:45:00';   // окно выполнения
+  const from = iso + 'T06:00:00';   // окно выполнения: с 06:00 до 18:00 (еженедельные — до 10:00)
   const clID = Number(PropertiesService.getScriptProperties().getProperty('HUBEX_CHECKLIST_ID'));
   const errs = [];
-  DAILY_CARS.forEach(c => {
+  DAILY_CARS.filter(isDueToday_).forEach(c => {
     try {
+      const till = iso + (c.weekly ? 'T10:00:00' : 'T18:00:00');
       const assetID = hubexAssetId_(c.plate);
-      const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day;
+      const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day + '. Если ТС не выезжало, укажите в замечаниях: «не выезжало».';
       const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
         assetID: assetID, workTypeID: 16, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
         requestedStartDateTime: from, requestedFinishDateTime: till });
@@ -482,11 +489,13 @@ function dailyCarTasks() {
   if (errs.length) MailApp.sendEmail(EMAIL, 'Ежедневные осмотры: ошибки HubEx', errs.join('\n'));
 }
 
-// Через ~5 минут после срока (07:45) шлёт письмо: какие утренние заявки на осмотр не закрыты.
-function checkDailyTasks() {
+// Через ~10 минут после срока (18:00; еженедельные — 10:00) шлёт письмо: какие утренние заявки на осмотр не закрыты.
+function checkWeeklyTasks() { checkDailyTasks_(true); }   // среда ~10:10: еженедельные машины
+function checkDailyTasks() { checkDailyTasks_(false); }   // ~18:10: все, кому сегодня положен осмотр
+function checkDailyTasks_(onlyWeekly) {
   const day = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
   const open = [];
-  DAILY_CARS.forEach(c => {
+  DAILY_CARS.filter(c => isDueToday_(c) && (!onlyWeekly || c.weekly)).forEach(c => {
     const assetID = hubexAssetId_(c.plate);
     const list = hubex_('get', '/WORK/Tasks?limit=20&assetID=' + assetID) || {};
     const todays = Object.keys(list).map(k => list[k]).filter(t =>
