@@ -479,9 +479,16 @@ function dailyCarTasks() {
       const till = iso + (c.weekly ? 'T10:00:00' : 'T18:00:00');
       const assetID = hubexAssetId_(c.plate);
       const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day + '. Если ТС не выезжало, укажите в замечаниях: «не выезжало».';
-      const t = hubex_('post', '/WORK/Tasks', { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
+      const body = { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
         assetID: assetID, workTypeID: 16, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
-        requestedStartDateTime: from, requestedFinishDateTime: till });
+        requestedStartDateTime: from, requestedFinishDateTime: till };
+      let t;
+      try { t = hubex_('post', '/WORK/Tasks', body); }
+      catch (e1) {   // у нового объекта нет вида работ «Осмотр автомобиля» — создаём заявку без него
+        if (!/Вид работ/.test(String(e1.message || e1))) throw e1;
+        delete body.workTypeID;
+        t = hubex_('post', '/WORK/Tasks', body);
+      }
       if (clID) hubex_('post', '/WORK/Tasks/' + t.id + '/checkLists', [{ checkListID: clID }]);
       if ((c.users || []).length) hubex_('post', '/WORK/TaskAssignmentHistory', c.users.map(u => ({ taskID: t.id, userID: u, scheduledStartDateTime: from, scheduledFinishDateTime: till })));   // все исполнители одним запросом
     } catch (e) { errs.push(c.plate + ': ' + (e.message || e)); }
