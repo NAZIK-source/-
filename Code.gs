@@ -515,6 +515,30 @@ function checkDailyTasks_(onlyWeekly) {
   if (open.length) MailApp.sendEmail(EMAIL, 'Осмотр авто ' + day + ': не заполнено ' + open.length, open.join('\n'));
 }
 
+// Проверка: запустить вручную. Показывает по каждой машине заявки «Ежедневный осмотр» за последние дни,
+// отмечает дубли (больше одной заявки в день) и статусы; итог — в журнале выполнения и на почту.
+function hubexAudit() {
+  const out = [];
+  DAILY_CARS.forEach(c => {
+    try {
+      const assetID = hubexAssetId_(c.plate);
+      const list = hubex_('get', '/WORK/Tasks?limit=40&assetID=' + assetID) || {};
+      const byDay = {};
+      Object.keys(list).forEach(k => {
+        const t = list[k], m = String(t.notes || '').match(/^Ежедневный осмотр .* — (\d\d\.\d\d\.\d{4})/);
+        if (!m) return;
+        (byDay[m[1]] = byDay[m[1]] || []).push('#' + k + ' ' + ((t.taskStatus && t.taskStatus.name) || '?') + ' [' +
+          (t.listAssignedTo || []).map(a => a.lastName).join(', ') + ']');
+      });
+      const days = Object.keys(byDay).sort((x, y) => x.split('.').reverse().join('').localeCompare(y.split('.').reverse().join(''))).slice(-4);
+      out.push(c.plate + ' (' + c.model + ')' + (days.length ? '' : ': заявок нет'));
+      days.forEach(d => out.push('   ' + d + (byDay[d].length > 1 ? '  ⚠ ДУБЛЬ ×' + byDay[d].length : '') + ': ' + byDay[d].join('; ')));
+    } catch (e) { out.push(c.plate + ': ОШИБКА ' + (e.message || e)); }
+  });
+  Logger.log(out.join('\n'));
+  MailApp.sendEmail(EMAIL, 'Проверка осмотров HubEx', out.join('\n'));
+}
+
 // ====== ПРОБЕГ И ЗАМЕЧАНИЯ ИЗ ЗАЯВОК HUBEX ======
 // Раз в час берёт выполненные заявки «Ежедневный осмотр», переносит пробег в карточку машины и журнал (для отчётов),
 // проверяет ТО (за 500 км — письмо) и шлёт письмо, если есть замечания по машине.
