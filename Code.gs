@@ -461,7 +461,6 @@ const DAILY_CARS = [
   { plate: '719GA02', model: 'Volkswagen Polo',               users: [2, 36] },
   { plate: '266GZ02', model: 'Chevrolet Cobalt',              users: [31] },   // Мархиев И.Д.
   { plate: '217GZ02', model: 'Chevrolet Cobalt',              users: [33] },
-  { plate: '412ADL19', model: 'Lada Granta',                   users: [2] },    // Совхозбек Д.Т. (проверьте ID)
   { plate: '671BES05', model: 'Isuzu Forward (АГП, аренда)',   users: [2, 36] },
   { plate: 'AHE957A',  model: 'Фронтальный погрузчик LUIGONG CLG835H', users: [2, 36], weekly: true }   // раз в неделю, среда до 10:00
 ];
