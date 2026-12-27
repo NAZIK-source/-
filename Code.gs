@@ -514,6 +514,13 @@ function checkDailyTasks_(onlyWeekly) {
   if (open.length) MailApp.sendEmail(EMAIL, 'Осмотр авто ' + day + ': не заполнено ' + open.length, open.join('\n'));
 }
 
+// Временный доступ для проверки: пишет в журнал выполнения рабочий токен HubEx на 30 минут.
+// Вставьте его ТОЛЬКО в защищённую форму Claude (не в чат). Через 30 минут он сам перестаёт работать.
+function hubexTempToken() {
+  CacheService.getScriptCache().remove('HUBEX_AT');
+  Logger.log(hubexToken_());
+}
+
 // Проверка: запустить вручную. Показывает по каждой машине заявки «Ежедневный осмотр» за последние дни,
 // отмечает дубли (больше одной заявки в день) и статусы; итог — в журнале выполнения и на почту.
 function hubexAudit() {
