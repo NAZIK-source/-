@@ -480,7 +480,7 @@ function dailyCarTasks() {
       const text = 'Ежедневный осмотр ' + c.plate + ' (' + c.model + ') — ' + day + '. Если ТС не выезжало, укажите в замечаниях: «не выезжало».';
       const body = { taskTypeID: HUBEX_TASK_TYPE_ID, RequestMethodID: 4, companyID: HUBEX_COMPANY_ID,
         assetID: assetID, workTypeID: 16, Notes: text, NotesHtml: '<p>' + esc_(text) + '</p>',
-        requestedStartDateTime: from, requestedFinishDateTime: till };
+        requestedStartDateTime: from, requestedFinishDateTime: till, deadline: till };   // deadline — чтобы HubEx не пересчитывал срок по своему правилу
       let t;
       try { t = hubex_('post', '/WORK/Tasks', body); }
       catch (e1) {   // у нового объекта нет вида работ «Осмотр автомобиля» — создаём заявку без него
